@@ -26,7 +26,15 @@ public class Guardia
 
     // Relación 1 a N con sus actividades
     public List<GuardiaActividad> Actividades { get; set; } = new();
+ 
+    public string NombreUsuario { get; set; } = string.Empty;
+    public DateTime FechaInicioUtc { get; set; }
+    public DateTime? FechaFinUtc { get; set; }
+    
+    public bool EsDiaFestivo { get; set; }
+    public decimal MontoPago { get; set; } = 750.00m;
 }
+
 //actividad registrada dentro de la guardia
 public class GuardiaActividad
 {

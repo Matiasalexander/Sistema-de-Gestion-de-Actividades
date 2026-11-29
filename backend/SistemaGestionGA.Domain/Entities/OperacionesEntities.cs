@@ -1,4 +1,6 @@
+using SistemaGestionGA.Domain.Enums;
 namespace SistemaGestionGA.Domain.Entities;
+
 
 public class EstadoProyecto
 {
@@ -146,6 +148,11 @@ public class Actividad
     public ICollection<Comentario> Comentarios { get; set; } = new List<Comentario>();
     public ICollection<Adjunto> Adjuntos { get; set; } = new List<Adjunto>();
     public ICollection<ChatMensaje> ChatMensajes { get; set; } = new List<ChatMensaje>();
+
+    // --- CAMPOS PARA EL MÓDULO DE GUARDIAS ---
+public TipoJornadaActividad TipoJornada { get; set; } = TipoJornadaActividad.EntreSemana;
+public bool EsDeGuardia { get; set; } = false;
+public int? GuardiaId { get; set; }
 }
 
 public class ActividadAsignado
