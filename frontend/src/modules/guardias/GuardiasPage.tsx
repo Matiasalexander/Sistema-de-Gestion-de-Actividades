@@ -1,43 +1,57 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Shield, 
-  Calendar, 
-  Clock, 
-  AlertTriangle, 
-  CheckCircle2, 
-  DollarSign, 
-  Send, 
-  FileText, 
-  Plus, 
-  Mail, 
-  Loader2, 
-  Check, 
-  X,
-  UserCheck
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle, CalendarDays, Check, CheckCircle2, Clock, Download,
+  Loader2, Plus, RefreshCw, Shield, X,
 } from 'lucide-react';
-import { 
-  apiFetch, 
-  ActividadGuardiaItem, 
-  GuardarActividadGuardiaPayload,
-  ResumenGuardiasData
-} from '../../services/api';
+import { useAuth } from '../../auth/AuthContext';
+import { apiFetch } from '../../services/api';
 
-// ==========================================
-// INTERFACES LOCALES DEL MÓDULO DE GUARDIAS
-// ==========================================
-
-export interface TurnoGuardia {
+// Contratos correspondientes a GuardiasDtos.cs y GuardiasController.cs.
+// No reutilizamos ActividadGuardiaItem ni GuardarActividadGuardiaPayload,
+// pues sus propiedades corresponden a otra versión de este módulo.
+interface GuardiaActividadDto {
   id: number;
-  usuarioId: number;
-  nombreUsuario: string;
-  fechaInicioUtc: string;
-  fechaFinUtc?: string;
-  estado: 'Abierta' | 'CerradaManual' | 'CerradaPorSistema';
-  esDiaFestivo: boolean;
-  montoPago: number;
+  guardiaId: number;
+  horaInicio: string;
+  horaFin: string;
+  duracionMinutos: number;
+  tipoActividad: string;
+  titulo: string;
+  descripcion: string;
+  solucion: string | null;
+  estado: string;
+  ticketRelacionadoId: number | null;
+  folioTicket: string | null;
+  requiereSeguimientoLunes: boolean;
+  detalleSeguimiento: string | null;
+  fechaCreacionUtc: string;
 }
 
-export interface DesgloseUsuarioPago {
+interface GuardiaDto {
+  id: number;
+  folio: string;
+  usuarioId: number;
+  usuarioNombre: string;
+  usuarioEmail: string;
+  unidadId: number;
+  unidadNombre: string;
+  departamentoId: number | null;
+  departamentoNombre: string | null;
+  fecha: string; // DateOnly serializado como YYYY-MM-DD
+  diaSemana: string;
+  horaInicioTurno: string | null;
+  horaFinTurno: string | null;
+  estado: string; // Actualmente ABIERTA / CERRADA
+  observacionesEntrega: string | null;
+  esGuardiaExtraordinaria: boolean;
+  totalActividades: number;
+  totalMinutos: number;
+  tienePendientesLunes: boolean;
+  fechaCreacionUtc: string;
+  actividades: GuardiaActividadDto[] | null;
+}
+
+interface DesglosePago {
   usuarioId: number;
   nombre: string;
   diasTrabajados: number;
@@ -45,686 +59,346 @@ export interface DesgloseUsuarioPago {
   totalAPagar: number;
 }
 
-export interface ReportePagosResponse {
-  fechaInicio: string;
-  fechaFin: string;
-  granTotal: number;
-  desgloseUsuarios: DesgloseUsuarioPago[];
+const TARIFA_REFERENCIA = 750;
+
+function fechaLocal(d = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function horaLocal(d = new Date()): string {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function mensajeError(error: unknown): string {
+  return error instanceof Error ? error.message : 'No se pudo completar la operación.';
+}
+
+function formatoMonto(monto: number): string {
+  return monto.toLocaleString('es-MX', {
+    style: 'currency', currency: 'MXN', minimumFractionDigits: 2,
+  });
 }
 
 export default function GuardiasPage() {
-  const [activeTab, setActiveTab] = useState<'operacion' | 'reportes'>('operacion');
-
-  // Estados de Operación de Guardia
-  const [guardiaActiva, setGuardiaActiva] = useState<TurnoGuardia | null>(null);
-  const [loadingGuardia, setLoadingGuardia] = useState<boolean>(true);
-  const [actionLoading, setActionLoading] = useState<boolean>(false);
-  const [esDiaFestivoCheck, setEsDiaFestivoCheck] = useState<boolean>(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
-  // Registro de Actividad durante la Guardia
+  const { usuario, unidadActivaId } = useAuth();
+  const [pestana, setPestana] = useState<'operacion' | 'reportes'>('operacion');
+  const [guardiaActiva, setGuardiaActiva] = useState<GuardiaDto | null>(null);
+  const [actividades, setActividades] = useState<GuardiaActividadDto[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [exito, setExito] = useState<string | null>(null);
+  const [extraordinaria, setExtraordinaria] = useState(false);
+  const [observacionesCierre, setObservacionesCierre] = useState('');
+  const [filtroInicio, setFiltroInicio] = useState(() => `${fechaLocal().slice(0, 7)}-01`);
+  const [filtroFin, setFiltroFin] = useState(() => fechaLocal());
+  const [consultandoReporte, setConsultandoReporte] = useState(false);
+  const [guardiasReporte, setGuardiasReporte] = useState<GuardiaDto[] | null>(null);
   const [nuevaActividad, setNuevaActividad] = useState({
-    unidadId: 1,
     titulo: '',
     descripcion: '',
-    tipoActividad: 'Soporte',
-    sistemaAfectado: 'POS / Micros',
     solucion: '',
-    horaInicio: '09:00',
-    horaFin: '09:30',
+    tipoActividad: 'Soporte',
+    horaInicio: horaLocal(),
+    horaFin: horaLocal(),
     requiereSeguimientoLunes: false,
-    detalleSeguimiento: ''
+    detalleSeguimiento: '',
   });
-  const [guardandoActividad, setGuardandoActividad] = useState<boolean>(false);
-  const [actividadesGuardia, setActividadesGuardia] = useState<ActividadGuardiaItem[]>([]);
 
-  // Estados de Reporte de Nómina ($750 MXN)
-  const hoyStr = new Date().toISOString().split('T')[0];
-  const inicioMesStr = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
-  const [filtroInicio, setFiltroInicio] = useState<string>(inicioMesStr);
-  const [filtroFin, setFiltroFin] = useState<string>(hoyStr);
-  const [reportePagos, setReportePagos] = useState<ReportePagosResponse | null>(null);
-  const [loadingReporte, setLoadingReporte] = useState<boolean>(false);
+  const hoy = fechaLocal();
+  const esFinDeSemana = [0, 6].includes(new Date().getDay());
+  const puedeAbrir = esFinDeSemana || extraordinaria;
 
-  // Modal de Confirmación de Envío por Correo
-  const [modalEmailOpen, setModalEmailOpen] = useState<boolean>(false);
-  const [destinatariosEmail, setDestinatariosEmail] = useState<string>(
-    'rh@grupoandersons.com, nominas@grupoandersons.com, direccion.sistemas@grupoandersons.com'
-  );
-  const [enviandoCorreo, setEnviandoCorreo] = useState<boolean>(false);
-
-  // ==========================================
-  // REGLAS DE NEGOCIO (DÍAS PERMITIDOS)
-  // ==========================================
-  const diaActualIndex = new Date().getDay(); // 0 = Domingo, 6 = Sábado
-  const esFinDeSemana = diaActualIndex === 0 || diaActualIndex === 6;
-  const puedeAbrirGuardia = esFinDeSemana || esDiaFestivoCheck;
-
-  // Cargar estado inicial
-  useEffect(() => {
-    cargarGuardiaActiva();
-  }, []);
-
-  const cargarGuardiaActiva = async () => {
-    setLoadingGuardia(true);
+  const cargar = useCallback(async () => {
+    if (!usuario) return;
+    setCargando(true);
+    setError(null);
     try {
-      const data = await apiFetch<TurnoGuardia>('/api/guardias/activa');
-      setGuardiaActiva(data);
-      if (data && data.id) {
-        cargarActividadesDeLaGuardia(data.id);
+      // El controlador implementa GET /api/guardias, NO /api/guardias/activa.
+      const listado = await apiFetch<GuardiaDto[]>('/api/guardias');
+      const abierta = listado
+        .filter(g => g.usuarioId === usuario.id && g.estado.toUpperCase() === 'ABIERTA')
+        .sort((a, b) => b.id - a.id)[0] ?? null;
+      setGuardiaActiva(abierta);
+
+      if (abierta) {
+        // GET /api/guardias/{id} sí devuelve la colección de actividades.
+        const detalle = await apiFetch<GuardiaDto>(`/api/guardias/${abierta.id}`);
+        setActividades(detalle.actividades ?? []);
+      } else {
+        setActividades([]);
       }
-    } catch {
+    } catch (e) {
+      // No convertir un error HTTP en "no hay guardia".
+      setError(`No se pudo consultar Guardias: ${mensajeError(e)}`);
       setGuardiaActiva(null);
+      setActividades([]);
     } finally {
-      setLoadingGuardia(false);
+      setCargando(false);
     }
-  };
+  }, [usuario]);
 
-  const cargarActividadesDeLaGuardia = async (guardiaId: number) => {
-    try {
-      const acts = await apiFetch<ActividadGuardiaItem[]>(`/api/guardias/${guardiaId}/actividades`);
-      setActividadesGuardia(acts || []);
-    } catch {
-      setActividadesGuardia([]);
-    }
-  };
+  useEffect(() => { void cargar(); }, [cargar]);
 
-  const handleAbrirGuardia = async () => {
-    if (!puedeAbrirGuardia) {
-      setErrorMsg('Solo se permite abrir guardia los sábados y domingos, a menos que marques la casilla de Día festivo.');
+  const abrirGuardia = async () => {
+    if (!usuario || guardiaActiva || !puedeAbrir) return;
+    const unidadId = unidadActivaId ?? usuario.unidades.find(u => u.esPrincipal)?.id ?? usuario.unidades[0]?.id;
+    if (!unidadId) {
+      setError('Selecciona una unidad válida antes de abrir una guardia.');
       return;
     }
-
-    setActionLoading(true);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-
+    setGuardando(true);
+    setError(null);
+    setExito(null);
     try {
-      const nueva = await apiFetch<TurnoGuardia>('/api/guardias/abrir', {
-        method: 'POST',
-        body: JSON.stringify({ esDiaFestivo: esDiaFestivoCheck })
-      });
-      setGuardiaActiva(nueva);
-      setSuccessMsg('¡Turno de guardia aperturado con éxito!');
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error al abrir la guardia');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleCerrarGuardia = async () => {
-    if (!guardiaActiva) return;
-    if (!window.confirm('¿Estás seguro de cerrar tu turno de guardia?')) return;
-
-    setActionLoading(true);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-
-    try {
-      await apiFetch<TurnoGuardia>(`/api/guardias/cerrar/${guardiaActiva.id}`, {
-        method: 'POST'
-      });
-      setGuardiaActiva(null);
-      setActividadesGuardia([]);
-      setSuccessMsg('Turno de guardia cerrado exitosamente.');
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error al cerrar la guardia');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleGuardarActividad = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!guardiaActiva) return;
-
-    setGuardandoActividad(true);
-    setErrorMsg(null);
-
-    try {
-      const payload: GuardarActividadGuardiaPayload = {
-        unidadId: nuevaActividad.unidadId,
-        fecha: hoyStr,
-        horaInicio: nuevaActividad.horaInicio,
-        horaFin: nuevaActividad.horaFin,
-        tipoActividad: nuevaActividad.tipoActividad,
-        sistemaAfectado: nuevaActividad.sistemaAfectado,
-        titulo: nuevaActividad.titulo,
-        descripcion: nuevaActividad.descripcion,
-        solucion: nuevaActividad.solucion,
-        estado: 'Completada',
-        requiereSeguimientoLunes: nuevaActividad.requiereSeguimientoLunes,
-        detalleSeguimiento: nuevaActividad.detalleSeguimiento,
-        esGuardiaExtraordinaria: guardiaActiva.esDiaFestivo
-      };
-
-      await apiFetch(`/api/guardias/${guardiaActiva.id}/actividades`, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
-
-      setSuccessMsg('Actividad de guardia registrada y marcada como resuelta.');
-      setNuevaActividad({
-        ...nuevaActividad,
-        titulo: '',
-        descripcion: '',
-        solucion: '',
-        detalleSeguimiento: '',
-        requiereSeguimientoLunes: false
-      });
-      cargarActividadesDeLaGuardia(guardiaActiva.id);
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo registrar la actividad');
-    } finally {
-      setGuardandoActividad(false);
-    }
-  };
-
-  const handleConsultarReporte = async () => {
-    setLoadingReporte(true);
-    setErrorMsg(null);
-    try {
-      const data = await apiFetch<ReportePagosResponse>(
-        `/api/guardias/reporte-pagos?inicio=${filtroInicio}&fin=${filtroFin}`
-      );
-      setReportePagos(data);
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error al generar el reporte de pagos');
-    } finally {
-      setLoadingReporte(false);
-    }
-  };
-
-  const handleEnviarReporteCorreo = async () => {
-    if (!reportePagos) return;
-    setEnviandoCorreo(true);
-    setErrorMsg(null);
-    try {
-      await apiFetch('/api/guardias/reporte-pagos/notificar', {
+      await apiFetch<GuardiaDto>('/api/guardias', {
         method: 'POST',
         body: JSON.stringify({
-          fechaInicio: filtroInicio,
-          fechaFin: filtroFin,
-          destinatarios: destinatariosEmail.split(',').map(e => e.trim()),
-          reporte: reportePagos
-        })
+          unidadId,
+          fecha: hoy,
+          horaInicioTurno: horaLocal(),
+          horaFinTurno: null,
+          observacionesEntrega: null,
+          esGuardiaExtraordinaria: extraordinaria,
+        }),
       });
-      setSuccessMsg('Reporte de pagos enviado por correo a RH y Finanzas exitosamente.');
-      setModalEmailOpen(false);
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Fallo al enviar correo con el reporte');
+      await cargar();
+      setExito('Guardia abierta correctamente.');
+    } catch (e) {
+      setError(`No se pudo abrir la guardia: ${mensajeError(e)}`);
     } finally {
-      setEnviandoCorreo(false);
+      setGuardando(false);
     }
+  };
+
+  const cerrarGuardia = async () => {
+    if (!guardiaActiva || !window.confirm('¿Confirmas el cierre de esta guardia?')) return;
+    setGuardando(true);
+    setError(null);
+    setExito(null);
+    try {
+      await apiFetch<GuardiaDto>(`/api/guardias/${guardiaActiva.id}/cerrar`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          horaFinTurno: horaLocal(),
+          observacionesEntrega: observacionesCierre.trim() || null,
+        }),
+      });
+      setObservacionesCierre('');
+      setGuardiasReporte(null);
+      await cargar();
+      setExito('Guardia cerrada correctamente.');
+    } catch (e) {
+      setError(`No se pudo cerrar la guardia: ${mensajeError(e)}`);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const agregarActividad = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!guardiaActiva) return;
+    if (nuevaActividad.horaFin < nuevaActividad.horaInicio) {
+      setError('La hora de fin no puede ser anterior a la hora de inicio.');
+      return;
+    }
+    if (nuevaActividad.requiereSeguimientoLunes && !nuevaActividad.detalleSeguimiento.trim()) {
+      setError('Especifica el detalle del seguimiento pendiente.');
+      return;
+    }
+    setGuardando(true);
+    setError(null);
+    setExito(null);
+    try {
+      // GuardarGuardiaActividadDto no contiene unidadId, fecha,
+      // sistemaAfectado ni esGuardiaExtraordinaria.
+      await apiFetch<GuardiaActividadDto>(`/api/guardias/${guardiaActiva.id}/actividades`, {
+        method: 'POST',
+        body: JSON.stringify({
+          horaInicio: nuevaActividad.horaInicio,
+          horaFin: nuevaActividad.horaFin,
+          tipoActividad: nuevaActividad.tipoActividad.trim(),
+          titulo: nuevaActividad.titulo.trim(),
+          descripcion: nuevaActividad.descripcion.trim(),
+          solucion: nuevaActividad.solucion.trim() || null,
+          estado: 'COMPLETADA',
+          ticketRelacionadoId: null,
+          folioTicketExterno: null,
+          requiereSeguimientoLunes: nuevaActividad.requiereSeguimientoLunes,
+          detalleSeguimiento: nuevaActividad.detalleSeguimiento.trim() || null,
+        }),
+      });
+      const detalle = await apiFetch<GuardiaDto>(`/api/guardias/${guardiaActiva.id}`);
+      setActividades(detalle.actividades ?? []);
+      setNuevaActividad(prev => ({
+        ...prev, titulo: '', descripcion: '', solucion: '',
+        requiereSeguimientoLunes: false, detalleSeguimiento: '',
+        horaInicio: horaLocal(), horaFin: horaLocal(),
+      }));
+      setExito('Actividad registrada en la guardia.');
+    } catch (e) {
+      setError(`No se pudo guardar la actividad: ${mensajeError(e)}`);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const consultarReporte = async () => {
+    if (!filtroInicio || !filtroFin || filtroInicio > filtroFin) {
+      setError('El rango de fechas es inválido.');
+      return;
+    }
+    setConsultandoReporte(true);
+    setError(null);
+    try {
+      const qs = new URLSearchParams({ fechaInicio: filtroInicio, fechaFin: filtroFin });
+      const lista = await apiFetch<GuardiaDto[]>(`/api/guardias?${qs.toString()}`);
+      setGuardiasReporte(lista);
+    } catch (e) {
+      setGuardiasReporte(null);
+      setError(`No se pudo consultar el reporte: ${mensajeError(e)}`);
+    } finally {
+      setConsultandoReporte(false);
+    }
+  };
+
+  const desglose = useMemo<DesglosePago[]>(() => {
+    const grupos = new Map<number, DesglosePago>();
+    for (const g of guardiasReporte ?? []) {
+      if (g.estado.toUpperCase() !== 'CERRADA') continue;
+      const actual = grupos.get(g.usuarioId) ?? {
+        usuarioId: g.usuarioId,
+        nombre: g.usuarioNombre,
+        diasTrabajados: 0,
+        fechasGuardia: [],
+        totalAPagar: 0,
+      };
+      actual.diasTrabajados += 1;
+      actual.fechasGuardia.push(g.fecha);
+      actual.totalAPagar += TARIFA_REFERENCIA;
+      grupos.set(g.usuarioId, actual);
+    }
+    return [...grupos.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
+  }, [guardiasReporte]);
+
+  const totalReporte = desglose.reduce((sum, fila) => sum + fila.totalAPagar, 0);
+
+  const exportarCsv = () => {
+    if (!guardiasReporte) return;
+    const filas = [
+      ['Colaborador', 'Turnos cerrados', 'Fechas', 'Tarifa referencial MXN', 'Total estimado MXN'],
+      ...desglose.map(fila => [
+        fila.nombre, String(fila.diasTrabajados), fila.fechasGuardia.join(' | '),
+        String(TARIFA_REFERENCIA), String(fila.totalAPagar),
+      ]),
+    ];
+    const csv = '\uFEFF' + filas.map(fila => fila.map(valor => `"${valor.replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const archivo = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(archivo);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `guardias_estimado_${filtroInicio}_${filtroFin}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      
-      {/* HEADER PRINCIPAL */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
-              <Shield className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-white tracking-tight">Módulo de Guardias de Sistemas</h1>
-              <p className="text-xs text-slate-400">Control operativo de fin de semana, días festivos y nómina de dispersión ($750 MXN)</p>
-            </div>
+    <div className="p-6 max-w-7xl mx-auto space-y-6 text-slate-100">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+        <div className="flex gap-3 items-center">
+          <div className="w-11 h-11 rounded-xl bg-blue-600/20 flex items-center justify-center text-blue-400"><Shield /></div>
+          <div>
+            <h1 className="text-xl font-bold">Guardias de Sistemas</h1>
+            <p className="text-xs text-slate-400">Turnos, incidencias y consulta de pagos estimados</p>
           </div>
         </div>
-
-        {/* SELECTOR DE PESTAÑAS */}
-        <div className="flex bg-slate-900 border border-slate-800 p-1 rounded-xl">
-          <button
-            onClick={() => setActiveTab('operacion')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
-              activeTab === 'operacion' 
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' 
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Turno de Guardia
-          </button>
-          <button
-            onClick={() => {
-              setActiveTab('reportes');
-              if (!reportePagos) handleConsultarReporte();
-            }}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
-              activeTab === 'reportes' 
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' 
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Reporte de Pagos ($750)
-          </button>
+        <div className="flex gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <button onClick={() => setPestana('operacion')} className={`rounded-lg px-4 py-2 text-xs ${pestana === 'operacion' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>Operación</button>
+          <button onClick={() => setPestana('reportes')} className={`rounded-lg px-4 py-2 text-xs ${pestana === 'reportes' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>Reporte de pagos</button>
         </div>
       </div>
 
-      {/* ALERTAS GENERALES */}
-      {errorMsg && (
-        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between text-rose-300 text-xs">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
-            <span>{errorMsg}</span>
-          </div>
-          <button onClick={() => setErrorMsg(null)} className="text-slate-400 hover:text-white">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+      {error && <div role="alert" className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 text-sm flex justify-between gap-3"><span className="flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0" />{error}</span><button aria-label="Cerrar error" onClick={() => setError(null)}><X className="w-4 h-4" /></button></div>}
+      {exito && <div role="status" className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-sm flex justify-between gap-3"><span className="flex gap-2"><CheckCircle2 className="w-4 h-4 shrink-0" />{exito}</span><button aria-label="Cerrar aviso" onClick={() => setExito(null)}><X className="w-4 h-4" /></button></div>}
 
-      {successMsg && (
-        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-emerald-300 text-xs">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-            <span>{successMsg}</span>
-          </div>
-          <button onClick={() => setSuccessMsg(null)} className="text-slate-400 hover:text-white">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {/* PESTAÑA 1: OPERACIÓN EN VIVO */}
-      {activeTab === 'operacion' && (
+      {pestana === 'operacion' ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          {/* PANEL DE ESTADO / APERTURA */}
-          <div className="lg:col-span-1 bg-slate-900/60 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Estado de Guardia</span>
-                {guardiaActiva ? (
-                  <span className="flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 animate-pulse">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    Guardia Abierta
-                  </span>
-                ) : (
-                  <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400">
-                    Sin turno activo
-                  </span>
-                )}
-              </div>
-
-              {loadingGuardia ? (
-                <div className="py-12 flex flex-col items-center justify-center text-slate-400">
-                  <Loader2 className="w-6 h-6 animate-spin text-blue-500 mb-2" />
-                  <span className="text-xs">Consultando turno...</span>
-                </div>
-              ) : guardiaActiva ? (
+          <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-5">
+            <div className="flex justify-between items-center gap-2">
+              <h2 className="text-sm font-bold">Estado de guardia</h2>
+              <button onClick={() => void cargar()} disabled={cargando || guardando} title="Actualizar" className="text-slate-400 hover:text-white"><RefreshCw className={`w-4 h-4 ${cargando ? 'animate-spin' : ''}`} /></button>
+            </div>
+            {cargando ? <p className="text-sm text-slate-400 flex gap-2 items-center"><Loader2 className="animate-spin w-4" /> Consultando guardias...</p>
+              : guardiaActiva ? (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-slate-400">Responsable:</span>
-                      <span className="font-bold text-white">{guardiaActiva.nombreUsuario}</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-slate-400">Inicio de Turno:</span>
-                      <span className="text-slate-200">{new Date(guardiaActiva.fechaInicioUtc).toLocaleTimeString()}</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-slate-400">Tipo de Jornada:</span>
-                      <span className="font-semibold text-blue-400">
-                        {guardiaActiva.esDiaFestivo ? 'Día festivo' : 'Fin de semana'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-slate-400">Cierre automático:</span>
-                      <span className="text-amber-400 font-mono">02:00 AM (Hangfire)</span>
-                    </div>
+                  <span className="inline-flex text-xs rounded-full px-3 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">Guardia ABIERTA</span>
+                  <div className="text-xs text-slate-300 space-y-2 bg-slate-950/70 rounded-xl p-4">
+                    <div><span className="text-slate-500">Folio:</span> {guardiaActiva.folio}</div>
+                    <div><span className="text-slate-500">Responsable:</span> {guardiaActiva.usuarioNombre}</div>
+                    <div><span className="text-slate-500">Fecha:</span> {guardiaActiva.fecha}</div>
+                    <div><span className="text-slate-500">Unidad:</span> {guardiaActiva.unidadNombre}</div>
+                    <div><span className="text-slate-500">Inicio:</span> {guardiaActiva.horaInicioTurno ?? 'Sin dato'}</div>
+                    <div><span className="text-slate-500">Tipo:</span> {guardiaActiva.esGuardiaExtraordinaria ? 'Extraordinaria' : 'Fin de semana'}</div>
                   </div>
-
-                  <button
-                    onClick={handleCerrarGuardia}
-                    disabled={actionLoading}
-                    className="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition-all shadow-lg shadow-rose-600/20 active:scale-95 flex items-center justify-center gap-2"
-                  >
-                    {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Clock className="w-4 h-4" />}
-                    Cerrar Guardia Manualmente
-                  </button>
+                  <label className="block text-xs text-slate-400">Observaciones de cierre
+                    <textarea value={observacionesCierre} onChange={e => setObservacionesCierre(e.target.value)} rows={2} className="mt-2 w-full rounded-xl bg-slate-950 border border-slate-800 text-white p-3 outline-none" placeholder="Opcional" />
+                  </label>
+                  <button disabled={guardando} onClick={() => void cerrarGuardia()} className="w-full rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-bold text-xs py-3 flex items-center justify-center gap-2"><Clock className="w-4 h-4" /> Cerrar guardia</button>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {!esFinDeSemana && (
-                    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5">
-                      <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                      <p className="text-xs text-amber-300 leading-relaxed">
-                        Hoy es día hábil. Solo puedes aperturar guardia si se trata de un <strong>Día festivo oficial</strong>.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* CHECKBOX DE DÍA FESTIVO */}
-                  <label className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 cursor-pointer select-none transition-all">
-                    <input
-                      type="checkbox"
-                      checked={esDiaFestivoCheck}
-                      onChange={(e) => setEsDiaFestivoCheck(e.target.checked)}
-                      className="mt-0.5 w-4 h-4 rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-blue-500/30"
-                    />
-                    <div>
-                      <span className="text-xs font-bold text-white block">Es Día Festivo Oficial</span>
-                      <span className="text-[11px] text-slate-400">Habilita la guardia entre semana y clasifica las actividades como "Día festivo".</span>
-                    </div>
-                  </label>
-
-                  <button
-                    onClick={handleAbrirGuardia}
-                    disabled={actionLoading || !puedeAbrirGuardia}
-                    className={`w-full py-3.5 px-4 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
-                      puedeAbrirGuardia 
-                        ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-500/20 active:scale-95' 
-                        : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700/50'
-                    }`}
-                  >
-                    {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shield className="w-4 h-4" />}
-                    Aperturar Guardia de Sistemas
-                  </button>
+                  {!esFinDeSemana && <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 p-3 rounded-xl">Hoy es día hábil. Solo puedes abrir una guardia extraordinaria.</p>}
+                  <label className="flex gap-2 text-xs items-center bg-slate-950 p-3 rounded-xl border border-slate-800"><input type="checkbox" checked={extraordinaria} onChange={e => setExtraordinaria(e.target.checked)} /> Guardia extraordinaria / día festivo</label>
+                  <button disabled={guardando || cargando || !!error || !puedeAbrir} onClick={() => void abrirGuardia()} className="w-full rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold text-xs py-3 flex justify-center items-center gap-2"><Shield className="w-4 h-4" /> Abrir guardia</button>
                 </div>
               )}
-            </div>
+            <p className="text-[11px] text-slate-500 border-t border-slate-800 pt-4">Tarifa de referencia para reportes: {formatoMonto(TARIFA_REFERENCIA)} por turno cerrado. Los pagos requieren validación de Nómina.</p>
+          </section>
 
-            <div className="mt-6 pt-4 border-t border-slate-800 text-[11px] text-slate-500 flex justify-between">
-              <span>Tarifa oficial:</span>
-              <span className="text-slate-300 font-semibold">$750.00 MXN / Día</span>
-            </div>
-          </div>
-
-          {/* FORMULARIO DE ACTIVIDADES DE GUARDIA */}
-          <div className="lg:col-span-2 bg-slate-900/60 border border-slate-800 rounded-2xl p-6">
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider mb-4 flex items-center gap-2">
-              <Plus className="w-4 h-4 text-blue-400" />
-              Captura de Actividad de Guardia
-            </h2>
-
-            {guardiaActiva ? (
-              <form onSubmit={handleGuardarActividad} className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Título de la Incidencia</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Ej. Error en sincronización de comandas"
-                      value={nuevaActividad.titulo}
-                      onChange={(e) => setNuevaActividad({ ...nuevaActividad, titulo: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-blue-500 outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Sistema Afectado</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Ej. Micros POS / SQL Server / Terminal Banamex"
-                      value={nuevaActividad.sistemaAfectado}
-                      onChange={(e) => setNuevaActividad({ ...nuevaActividad, sistemaAfectado: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-blue-500 outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Descripción del Problema</label>
-                  <textarea
-                    rows={2}
-                    required
-                    placeholder="Detalla lo reportado por la sucursal..."
-                    value={nuevaActividad.descripcion}
-                    onChange={(e) => setNuevaActividad({ ...nuevaActividad, descripcion: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:border-blue-500 outline-none resize-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Solución Aplicada (Resuelta)</label>
-                  <textarea
-                    rows={2}
-                    required
-                    placeholder="Describe los pasos con los que se solucionó el incidente..."
-                    value={nuevaActividad.solucion}
-                    onChange={(e) => setNuevaActividad({ ...nuevaActividad, solucion: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:border-blue-500 outline-none resize-none"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Hora Inicio</label>
-                    <input
-                      type="time"
-                      value={nuevaActividad.horaInicio}
-                      onChange={(e) => setNuevaActividad({ ...nuevaActividad, horaInicio: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Hora Fin</label>
-                    <input
-                      type="time"
-                      value={nuevaActividad.horaFin}
-                      onChange={(e) => setNuevaActividad({ ...nuevaActividad, horaFin: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                    />
-                  </div>
-
-                  <div className="flex items-center pt-5">
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={nuevaActividad.requiereSeguimientoLunes}
-                        onChange={(e) => setNuevaActividad({ ...nuevaActividad, requiereSeguimientoLunes: e.target.checked })}
-                        className="w-4 h-4 rounded bg-slate-950 border-slate-700 text-blue-600"
-                      />
-                      <span className="text-xs text-slate-300">Requiere seguimiento el lunes</span>
-                    </label>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={guardandoActividad}
-                  className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl transition-all shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2"
-                >
-                  {guardandoActividad ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                  Registrar Actividad Resuelta en Guardia
-                </button>
-              </form>
+          <section className="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-5">
+            <h2 className="text-sm font-bold flex items-center gap-2"><Plus className="w-4 h-4 text-blue-400" /> Registrar actividad de guardia</h2>
+            {!guardiaActiva ? (
+              <p className="text-sm text-slate-400 border border-dashed border-slate-800 rounded-xl py-12 text-center">Abre una guardia para registrar actividades.</p>
             ) : (
-              <div className="py-16 text-center border border-dashed border-slate-800 rounded-xl">
-                <Shield className="w-8 h-8 text-slate-600 mx-auto mb-2" />
-                <h3 className="text-sm font-semibold text-slate-300">Debes abrir turno para registrar actividades</h3>
-                <p className="text-xs text-slate-500 mt-1">Una vez abierta la guardia, todas las actividades se registrarán directamente en el portafolio como resueltas.</p>
-              </div>
-            )}
-          </div>
-
-        </div>
-      )}
-
-      {/* PESTAÑA 2: REPORTE DE PAGOS ($750 MXN) */}
-      {activeTab === 'reportes' && (
-        <div className="space-y-6">
-          
-          {/* BARRA DE FILTROS */}
-          <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col md:flex-row items-end justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-4">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Fecha Inicio</label>
-                <input
-                  type="date"
-                  value={filtroInicio}
-                  onChange={(e) => setFiltroInicio(e.target.value)}
-                  className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Fecha Fin</label>
-                <input
-                  type="date"
-                  value={filtroFin}
-                  onChange={(e) => setFiltroFin(e.target.value)}
-                  className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                />
-              </div>
-
-              <button
-                onClick={handleConsultarReporte}
-                disabled={loadingReporte}
-                className="h-9 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs transition-all flex items-center gap-2"
-              >
-                {loadingReporte ? <Loader2 className="w-4 h-4 animate-spin" /> : <Calendar className="w-4 h-4 text-blue-400" />}
-                Filtrar Corte
-              </button>
-            </div>
-
-            <button
-              onClick={() => setModalEmailOpen(true)}
-              disabled={!reportePagos || reportePagos.granTotal === 0}
-              className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all shadow-lg shadow-emerald-600/20 flex items-center gap-2 disabled:opacity-50"
-            >
-              <Mail className="w-4 h-4" />
-              Enviar Reporte a RH / Finanzas
-            </button>
-          </div>
-
-          {/* TABLA DE NÓMINA DE GUARDIAS */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden">
-            <div className="p-5 border-b border-slate-800 flex justify-between items-center">
-              <div>
-                <h3 className="text-sm font-bold text-white">Desglose de Pago por Colaborador ($750 / Turno)</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Cálculo de turnos concluidos en el periodo seleccionado.</p>
-              </div>
-              {reportePagos && (
-                <div className="text-right">
-                  <span className="text-xs text-slate-400 block">Total a Dispersar</span>
-                  <span className="text-lg font-extrabold text-emerald-400 font-mono">
-                    ${reportePagos.granTotal.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN
-                  </span>
+              <form onSubmit={agregarActividad} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <label className="text-xs text-slate-400">Título de la incidencia<input required maxLength={250} value={nuevaActividad.titulo} onChange={e => setNuevaActividad(p => ({ ...p, titulo: e.target.value }))} className="mt-1 block w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-white" /></label>
+                  <label className="text-xs text-slate-400">Tipo de actividad<input required maxLength={60} value={nuevaActividad.tipoActividad} onChange={e => setNuevaActividad(p => ({ ...p, tipoActividad: e.target.value }))} className="mt-1 block w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-white" /></label>
                 </div>
-              )}
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-950/80 text-slate-400 uppercase font-semibold text-[10px] tracking-wider border-b border-slate-800">
-                  <tr>
-                    <th className="py-3 px-4">Colaborador</th>
-                    <th className="py-3 px-4 text-center">Días Trabajados</th>
-                    <th className="py-3 px-4">Fechas de Guardias</th>
-                    <th className="py-3 px-4 text-right">Monto Unitario</th>
-                    <th className="py-3 px-4 text-right">Total a Pagar</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/60 text-slate-200">
-                  {loadingReporte ? (
-                    <tr>
-                      <td colSpan={5} className="py-10 text-center text-slate-400">
-                        <Loader2 className="w-6 h-6 animate-spin text-blue-500 mx-auto mb-2" />
-                        Calculando nómina...
-                      </td>
-                    </tr>
-                  ) : reportePagos && reportePagos.desgloseUsuarios.length > 0 ? (
-                    reportePagos.desgloseUsuarios.map((u) => (
-                      <tr key={u.usuarioId} className="hover:bg-slate-800/30 transition-colors">
-                        <td className="py-3 px-4 font-bold text-white flex items-center gap-2">
-                          <UserCheck className="w-4 h-4 text-blue-400" />
-                          {u.nombre}
-                        </td>
-                        <td className="py-3 px-4 text-center font-bold text-blue-300">
-                          {u.diasTrabajados} días
-                        </td>
-                        <td className="py-3 px-4 text-slate-400">
-                          {u.fechasGuardia.join(', ')}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono text-slate-400">
-                          $750.00
-                        </td>
-                        <td className="py-3 px-4 text-right font-bold text-emerald-400 font-mono">
-                          ${u.totalAPagar.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-500">
-                        No hay guardias registradas en el rango de fechas seleccionado.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
+                <label className="block text-xs text-slate-400">Descripción<textarea required rows={2} value={nuevaActividad.descripcion} onChange={e => setNuevaActividad(p => ({ ...p, descripcion: e.target.value }))} className="mt-1 block w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-white" /></label>
+                <label className="block text-xs text-slate-400">Solución aplicada<textarea rows={2} value={nuevaActividad.solucion} onChange={e => setNuevaActividad(p => ({ ...p, solucion: e.target.value }))} className="mt-1 block w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-white" /></label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="text-xs text-slate-400">Hora inicio<input type="time" required value={nuevaActividad.horaInicio} onChange={e => setNuevaActividad(p => ({ ...p, horaInicio: e.target.value }))} className="mt-1 block w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-white" /></label>
+                  <label className="text-xs text-slate-400">Hora fin<input type="time" required value={nuevaActividad.horaFin} onChange={e => setNuevaActividad(p => ({ ...p, horaFin: e.target.value }))} className="mt-1 block w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-white" /></label>
+                </div>
+                <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={nuevaActividad.requiereSeguimientoLunes} onChange={e => setNuevaActividad(p => ({ ...p, requiereSeguimientoLunes: e.target.checked }))} /> Requiere seguimiento el lunes</label>
+                {nuevaActividad.requiereSeguimientoLunes && <label className="block text-xs text-slate-400">Detalle del seguimiento<textarea required value={nuevaActividad.detalleSeguimiento} onChange={e => setNuevaActividad(p => ({ ...p, detalleSeguimiento: e.target.value }))} className="mt-1 block w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-white" /></label>}
+                <button disabled={guardando} type="submit" className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 font-bold text-xs text-white flex justify-center items-center gap-2">{guardando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Guardar actividad</button>
+              </form>
+            )}
+            {guardiaActiva && <div className="border-t border-slate-800 pt-4 space-y-3">
+              <h3 className="text-sm font-semibold">Actividades registradas ({actividades.length})</h3>
+              {actividades.length === 0 ? <p className="text-xs text-slate-500">Todavía no hay actividades registradas.</p> : actividades.map(a => <div key={a.id} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs space-y-1"><div className="font-semibold text-white">{a.titulo}</div><div className="text-slate-400">{a.horaInicio} – {a.horaFin} · {a.tipoActividad} · {a.estado}</div><div className="text-slate-300">{a.descripcion}</div>{a.solucion && <div className="text-emerald-400">Solución: {a.solucion}</div>}{a.requiereSeguimientoLunes && <div className="text-amber-400">Seguimiento lunes: {a.detalleSeguimiento || 'Pendiente'}</div>}</div>)}
+            </div>}
+          </section>
         </div>
-      )}
-
-      {/* MODAL DE CONFIRMACIÓN DE ENVÍO DE CORREO */}
-      {modalEmailOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                <Send className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-white">Confirmar Envío de Reporte</h3>
-                <p className="text-xs text-slate-400">Esta acción notificará formalmente a las áreas de Recursos Humanos y Finanzas.</p>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-400">Periodo de Nómina:</span>
-                <span className="text-white font-semibold">{filtroInicio} al {filtroFin}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Monto Total a Dispersar:</span>
-                <span className="text-emerald-400 font-bold font-mono">
-                  ${reportePagos?.granTotal.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Destinatarios (Separados por coma)</label>
-              <textarea
-                rows={2}
-                value={destinatariosEmail}
-                onChange={(e) => setDestinatariosEmail(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:border-blue-500 outline-none"
-              />
-            </div>
-
-            <div className="flex gap-3 justify-end pt-2">
-              <button
-                onClick={() => setModalEmailOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleEnviarReporteCorreo}
-                disabled={enviandoCorreo}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all flex items-center gap-2 shadow-lg shadow-emerald-600/20"
-              >
-                {enviandoCorreo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                Confirmar y Enviar Reporte
-              </button>
-            </div>
+      ) : (
+        <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-5">
+          <h2 className="text-sm font-bold flex gap-2 items-center"><CalendarDays className="w-4 h-4 text-blue-400" /> Reporte consultivo de pagos</h2>
+          <p className="text-xs text-amber-300">Estimación basada en {formatoMonto(TARIFA_REFERENCIA)} por guardia cerrada. No constituye una autorización ni una dispersión de Nómina. La API actual no cuenta con endpoint de envío por correo.</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-xs text-slate-400">Desde<input type="date" value={filtroInicio} onChange={e => { setFiltroInicio(e.target.value); setGuardiasReporte(null); }} className="mt-1 block rounded-xl bg-slate-950 border border-slate-800 p-2 text-white" /></label>
+            <label className="text-xs text-slate-400">Hasta<input type="date" value={filtroFin} onChange={e => { setFiltroFin(e.target.value); setGuardiasReporte(null); }} className="mt-1 block rounded-xl bg-slate-950 border border-slate-800 p-2 text-white" /></label>
+            <button onClick={() => void consultarReporte()} disabled={consultandoReporte} className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold disabled:opacity-50 flex items-center gap-2">{consultandoReporte ? <Loader2 className="w-4 h-4 animate-spin" /> : <CalendarDays className="w-4 h-4" />} Consultar</button>
+            <button onClick={exportarCsv} disabled={!guardiasReporte} className="rounded-xl bg-slate-700 px-4 py-2 text-xs font-semibold disabled:opacity-50 flex items-center gap-2"><Download className="w-4 h-4" /> Exportar CSV</button>
           </div>
-        </div>
+          {guardiasReporte && <div className="text-sm font-semibold text-emerald-400">Total estimado: {formatoMonto(totalReporte)}</div>}
+          <div className="overflow-x-auto"><table className="w-full text-xs text-left"><thead className="bg-slate-950 text-slate-400"><tr><th className="p-3">Colaborador</th><th className="p-3">Turnos cerrados</th><th className="p-3">Fechas</th><th className="p-3 text-right">Total estimado</th></tr></thead><tbody className="divide-y divide-slate-800">{desglose.map(f => <tr key={f.usuarioId}><td className="p-3">{f.nombre}</td><td className="p-3">{f.diasTrabajados}</td><td className="p-3">{f.fechasGuardia.join(', ')}</td><td className="p-3 text-right font-semibold text-emerald-400">{formatoMonto(f.totalAPagar)}</td></tr>)}{guardiasReporte && desglose.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-slate-500">No hay guardias cerradas en ese periodo.</td></tr>}{!guardiasReporte && <tr><td colSpan={4} className="p-6 text-center text-slate-500">Selecciona un rango y consulta el reporte.</td></tr>}</tbody></table></div>
+        </section>
       )}
-
     </div>
   );
 }

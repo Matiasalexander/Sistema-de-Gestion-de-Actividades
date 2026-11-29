@@ -15,7 +15,7 @@ import { UsuariosPage } from "../modules/usuarios/UsuariosPage";
 import { ReportesPage } from "../modules/reportes/ReportesPage";
 import { ConfiguracionPage } from "../modules/configuracion/ConfiguracionPage";
 import { ChatPage } from "../modules/chat/ChatPage";
-import { GuardiasPage } from "../modules/guardias/GuardiasPage";
+import GuardiasPage from "../modules/guardias/GuardiasPage";
 import { esColaboradorSistemas } from "../auth/AuthContext";
 
 const queryClient = new QueryClient({
