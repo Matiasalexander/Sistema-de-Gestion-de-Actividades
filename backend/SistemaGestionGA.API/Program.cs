@@ -13,6 +13,7 @@ using SistemaGestionGA.API.Middleware;
 using SistemaGestionGA.API.Security;
 using SistemaGestionGA.API.Services;
 using SistemaGestionGA.Application.Interfaces;
+using SistemaGestionGA.Application.Services;
 using SistemaGestionGA.Infrastructure.Persistence;
 using SistemaGestionGA.Infrastructure.Security;
 
@@ -39,6 +40,10 @@ builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<IRealtimeNotificationService, RealtimeNotificationService>();
 builder.Services.AddScoped<SlaMonitorJob>();
 builder.Services.AddScoped<IPasswordRecoveryMailer, PasswordRecoveryMailer>();
+
+// Servicio de Negocio: Módulo de Guardias
+builder.Services.AddScoped<IGuardiasService, GuardiasService>();
+
 builder.Services.AddRateLimiter(options =>
 {
     options.AddPolicy("password-recovery", context =>
@@ -153,10 +158,10 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 var app = builder.Build();
+
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider
-        .GetRequiredService<ApplicationDbContext>();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
     try
     {
@@ -176,8 +181,8 @@ using (var scope = app.Services.CreateScope())
         Console.WriteLine(ex.ToString());
     }
 }
-var connectionBuilder =
-    new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString);
+
+var connectionBuilder = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString);
 
 Console.WriteLine("========== CONFIGURACIÓN SQL ==========");
 Console.WriteLine($"Servidor: {connectionBuilder.DataSource}");
@@ -188,14 +193,6 @@ Console.WriteLine("=======================================");
 
 Console.WriteLine($"Entorno: {builder.Environment.EnvironmentName}");
 Console.WriteLine($"Archivo base: {builder.Configuration.GetConnectionString("DefaultConnection") != null}");
-
-var csBuilder =
-    new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString);
-
-Console.WriteLine($"Servidor: {csBuilder.DataSource}");
-Console.WriteLine($"Base de datos: {csBuilder.InitialCatalog}");
-Console.WriteLine($"Usuario: [{csBuilder.UserID}]");
-Console.WriteLine($"Autenticación integrada: {csBuilder.IntegratedSecurity}");
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
@@ -220,14 +217,28 @@ using (var scope = app.Services.CreateScope())
     await DatabaseInitializer.InicializarYPoblarAsync(db, aplicarMigraciones: !usarInMemory);
 }
 
-// Programar tarea recurrente en Hangfire para monitoreo SLA
+// Programar tareas recurrentes en Hangfire
 using (var scope = app.Services.CreateScope())
 {
     var recurringJobs = scope.ServiceProvider.GetService<IRecurringJobManager>();
-    recurringJobs?.AddOrUpdate<SlaMonitorJob>(
-        "evaluacion-sla-tickets",
-        job => job.EjecutarEvaluacionSlaYActividadesAsync(),
-        "*/5 * * * *");
+    if (recurringJobs != null)
+    {
+        // 1. Monitoreo recurrente de SLA de tickets cada 5 minutos
+        recurringJobs.AddOrUpdate<SlaMonitorJob>(
+            "evaluacion-sla-tickets",
+            job => job.EjecutarEvaluacionSlaYActividadesAsync(),
+            "*/5 * * * *");
+
+        // 2. Cierre automático de guardias activas a las 2:00 AM (Hora Centro de México)
+        recurringJobs.AddOrUpdate<IGuardiasService>(
+            "cierre-automatico-guardias-2am",
+            servicio => servicio.CerrarGuardiasVencidasJobAsync(),
+            "0 2 * * *", // Formato Cron: Minuto 0, Hora 2 (02:00 AM)
+            new RecurringJobOptions
+            {
+                TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Central Standard Time (Mexico)")
+            });
+    }
 }
 
 app.Run();
