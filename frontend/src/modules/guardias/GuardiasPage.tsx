@@ -1,688 +1,730 @@
-import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  ShieldAlert,
-  Calendar,
-  Clock,
-  Plus,
-  ArrowLeft,
-  AlertTriangle,
-  CheckCircle2,
-  Trash2,
-  Edit3,
+import React, { useState, useEffect, useMemo } from 'react';
+import { 
+  Shield, 
+  Calendar, 
+  Clock, 
+  AlertTriangle, 
+  CheckCircle2, 
+  DollarSign, 
+  Send, 
+  FileText, 
+  Plus, 
+  Mail, 
+  Loader2, 
+  Check, 
   X,
-  FileText,
-  ChevronRight,
-  LogOut,
+  UserCheck
 } from 'lucide-react';
-import { useAuth } from '../../auth/AuthContext';
-import { apiFetch, UnidadItem } from '../../services/api';
+import { 
+  apiFetch, 
+  ActividadGuardiaItem, 
+  GuardarActividadGuardiaPayload,
+  ResumenGuardiasData
+} from '../../services/api';
 
-// Tipos locales
-interface GuardiaActividad {
+// ==========================================
+// INTERFACES LOCALES DEL MÓDULO DE GUARDIAS
+// ==========================================
+
+export interface TurnoGuardia {
   id: number;
-  guardiaId: number;
-  horaInicio: string;
-  horaFin: string;
-  duracionMinutos: number;
-  tipoActividad: string;
-  titulo: string;
-  descripcion: string;
-  solucion?: string;
-  estado: string;
-  folioTicket?: string;
-  requiereSeguimientoLunes: boolean;
-  detalleSeguimiento?: string;
+  usuarioId: number;
+  nombreUsuario: string;
+  fechaInicioUtc: string;
+  fechaFinUtc?: string;
+  estado: 'Abierta' | 'CerradaManual' | 'CerradaPorSistema';
+  esDiaFestivo: boolean;
+  montoPago: number;
 }
 
-interface Guardia {
-  id: number;
-  folio: string;
-  usuarioNombre: string;
-  unidadNombre: string;
-  fecha: string;
-  diaSemana: string;
-  horaInicioTurno?: string;
-  horaFinTurno?: string;
-  estado: string;
-  observacionesEntrega?: string;
-  totalActividades: number;
-  totalMinutos: number;
-  tienePendientesLunes: boolean;
-  actividades?: GuardiaActividad[];
+export interface DesgloseUsuarioPago {
+  usuarioId: number;
+  nombre: string;
+  diasTrabajados: number;
+  fechasGuardia: string[];
+  totalAPagar: number;
 }
 
-const TIPOS_ACTIVIDAD = [
-  'Soporte Remoto',
-  'Incidencia Crítica',
-  'Mantenimiento Preventivo',
-  'Monitoreo y Revisión de Servicios',
-  'Pase a Producción',
-  'Otro',
-];
+export interface ReportePagosResponse {
+  fechaInicio: string;
+  fechaFin: string;
+  granTotal: number;
+  desgloseUsuarios: DesgloseUsuarioPago[];
+}
 
-export const GuardiasPage: React.FC = () => {
-  const { usuario, unidadActivaId } = useAuth();
-  const queryClient = useQueryClient();
+export default function GuardiasPage() {
+  const [activeTab, setActiveTab] = useState<'operacion' | 'reportes'>('operacion');
 
-  // Estado Maestro - Detalle
-  const [guardiaSeleccionadaId, setGuardiaSeleccionadaId] = useState<number | null>(null);
-
-  // Modales
-  const [modalNuevaGuardia, setModalNuevaGuardia] = useState(false);
-  const [modalCerrarGuardia, setModalCerrarGuardia] = useState(false);
-  const [modalActividad, setModalActividad] = useState(false);
-  const [actividadEditar, setActividadEditar] = useState<GuardiaActividad | null>(null);
+  // Estados de Operación de Guardia
+  const [guardiaActiva, setGuardiaActiva] = useState<TurnoGuardia | null>(null);
+  const [loadingGuardia, setLoadingGuardia] = useState<boolean>(true);
+  const [actionLoading, setActionLoading] = useState<boolean>(false);
+  const [esDiaFestivoCheck, setEsDiaFestivoCheck] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Formularios
-  const [formGuardia, setFormGuardia] = useState({
-    unidadId: unidadActivaId || 1,
-    fecha: new Date().toISOString().split('T')[0],
-    horaInicioTurno: '09:00',
-    horaFinTurno: '18:00',
-    esGuardiaExtraordinaria: false,
-    observacionesEntrega: '',
-  });
-
-  const [formCierre, setFormCierre] = useState({
-    horaFinTurno: '18:00',
-    observacionesEntrega: '',
-  });
-
-  const [formActividad, setFormActividad] = useState({
-    horaInicio: '09:00',
-    horaFin: '10:00',
-    tipoActividad: 'Soporte Remoto',
+  // Registro de Actividad durante la Guardia
+  const [nuevaActividad, setNuevaActividad] = useState({
+    unidadId: 1,
     titulo: '',
     descripcion: '',
+    tipoActividad: 'Soporte',
+    sistemaAfectado: 'POS / Micros',
     solucion: '',
-    estado: 'COMPLETADA',
-    folioTicketExterno: '',
+    horaInicio: '09:00',
+    horaFin: '09:30',
     requiereSeguimientoLunes: false,
-    detalleSeguimiento: '',
+    detalleSeguimiento: ''
   });
+  const [guardandoActividad, setGuardandoActividad] = useState<boolean>(false);
+  const [actividadesGuardia, setActividadesGuardia] = useState<ActividadGuardiaItem[]>([]);
 
-  // Queries
-  const { data: guardias = [], isLoading: cargandoGuardias } = useQuery<Guardia[]>({
-    queryKey: ['guardias-lista'],
-    queryFn: () => apiFetch<Guardia[]>('/api/guardias'),
-  });
+  // Estados de Reporte de Nómina ($750 MXN)
+  const hoyStr = new Date().toISOString().split('T')[0];
+  const inicioMesStr = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
+  const [filtroInicio, setFiltroInicio] = useState<string>(inicioMesStr);
+  const [filtroFin, setFiltroFin] = useState<string>(hoyStr);
+  const [reportePagos, setReportePagos] = useState<ReportePagosResponse | null>(null);
+  const [loadingReporte, setLoadingReporte] = useState<boolean>(false);
 
-  const { data: guardiaActiva, isLoading: cargandoDetalle } = useQuery<Guardia>({
-    queryKey: ['guardia-detalle', guardiaSeleccionadaId],
-    queryFn: () => apiFetch<Guardia>(`/api/guardias/${guardiaSeleccionadaId}`),
-    enabled: !!guardiaSeleccionadaId,
-  });
+  // Modal de Confirmación de Envío por Correo
+  const [modalEmailOpen, setModalEmailOpen] = useState<boolean>(false);
+  const [destinatariosEmail, setDestinatariosEmail] = useState<string>(
+    'rh@grupoandersons.com, nominas@grupoandersons.com, direccion.sistemas@grupoandersons.com'
+  );
+  const [enviandoCorreo, setEnviandoCorreo] = useState<boolean>(false);
 
-  const { data: unidades = [] } = useQuery<UnidadItem[]>({
-    queryKey: ['unidades'],
-    queryFn: () => apiFetch<UnidadItem[]>('/api/unidades'),
-  });
+  // ==========================================
+  // REGLAS DE NEGOCIO (DÍAS PERMITIDOS)
+  // ==========================================
+  const diaActualIndex = new Date().getDay(); // 0 = Domingo, 6 = Sábado
+  const esFinDeSemana = diaActualIndex === 0 || diaActualIndex === 6;
+  const puedeAbrirGuardia = esFinDeSemana || esDiaFestivoCheck;
 
-  // Mutaciones
-  const crearGuardiaMutation = useMutation({
-    mutationFn: (data: typeof formGuardia) =>
-      apiFetch<Guardia>('/api/guardias', { method: 'POST', body: JSON.stringify(data) }),
-    onSuccess: (nueva) => {
-      queryClient.invalidateQueries({ queryKey: ['guardias-lista'] });
-      setModalNuevaGuardia(false);
-      setGuardiaSeleccionadaId(nueva.id);
-    },
-    onError: (err: any) => setErrorMsg(err.message || 'Error al iniciar guardia.'),
-  });
+  // Cargar estado inicial
+  useEffect(() => {
+    cargarGuardiaActiva();
+  }, []);
 
-  const cerrarGuardiaMutation = useMutation({
-    mutationFn: (data: typeof formCierre) =>
-      apiFetch<Guardia>(`/api/guardias/${guardiaSeleccionadaId}/cerrar`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['guardias-lista'] });
-      queryClient.invalidateQueries({ queryKey: ['guardia-detalle', guardiaSeleccionadaId] });
-      setModalCerrarGuardia(false);
-    },
-  });
-
-  const guardarActividadMutation = useMutation({
-    mutationFn: (data: typeof formActividad) => {
-      if (actividadEditar) {
-        return apiFetch(`/api/guardias/${guardiaSeleccionadaId}/actividades/${actividadEditar.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(data),
-        });
+  const cargarGuardiaActiva = async () => {
+    setLoadingGuardia(true);
+    try {
+      const data = await apiFetch<TurnoGuardia>('/api/guardias/activa');
+      setGuardiaActiva(data);
+      if (data && data.id) {
+        cargarActividadesDeLaGuardia(data.id);
       }
-      return apiFetch(`/api/guardias/${guardiaSeleccionadaId}/actividades`, {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['guardia-detalle', guardiaSeleccionadaId] });
-      queryClient.invalidateQueries({ queryKey: ['guardias-lista'] });
-      setModalActividad(false);
-      setActividadEditar(null);
-    },
-    onError: (err: any) => setErrorMsg(err.message || 'Error al guardar actividad.'),
-  });
-
-  const eliminarActividadMutation = useMutation({
-    mutationFn: (actId: number) =>
-      apiFetch(`/api/guardias/${guardiaSeleccionadaId}/actividades/${actId}`, { method: 'DELETE' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['guardia-detalle', guardiaSeleccionadaId] });
-      queryClient.invalidateQueries({ queryKey: ['guardias-lista'] });
-    },
-  });
-
-  // Helpers
-  const abrirModalNuevaActividad = () => {
-    setActividadEditar(null);
-    setErrorMsg(null);
-    setFormActividad({
-      horaInicio: '09:00',
-      horaFin: '10:00',
-      tipoActividad: 'Soporte Remoto',
-      titulo: '',
-      descripcion: '',
-      solucion: '',
-      estado: 'COMPLETADA',
-      folioTicketExterno: '',
-      requiereSeguimientoLunes: false,
-      detalleSeguimiento: '',
-    });
-    setModalActividad(true);
+    } catch {
+      setGuardiaActiva(null);
+    } finally {
+      setLoadingGuardia(false);
+    }
   };
 
-  const abrirModalEditarActividad = (act: GuardiaActividad) => {
-    setActividadEditar(act);
+  const cargarActividadesDeLaGuardia = async (guardiaId: number) => {
+    try {
+      const acts = await apiFetch<ActividadGuardiaItem[]>(`/api/guardias/${guardiaId}/actividades`);
+      setActividadesGuardia(acts || []);
+    } catch {
+      setActividadesGuardia([]);
+    }
+  };
+
+  const handleAbrirGuardia = async () => {
+    if (!puedeAbrirGuardia) {
+      setErrorMsg('Solo se permite abrir guardia los sábados y domingos, a menos que marques la casilla de Día festivo.');
+      return;
+    }
+
+    setActionLoading(true);
     setErrorMsg(null);
-    setFormActividad({
-      horaInicio: act.horaInicio.substring(0, 5),
-      horaFin: act.horaFin.substring(0, 5),
-      tipoActividad: act.tipoActividad,
-      titulo: act.titulo,
-      descripcion: act.descripcion,
-      solucion: act.solucion || '',
-      estado: act.estado,
-      folioTicketExterno: act.folioTicket || '',
-      requiereSeguimientoLunes: act.requiereSeguimientoLunes,
-      detalleSeguimiento: act.detalleSeguimiento || '',
-    });
-    setModalActividad(true);
+    setSuccessMsg(null);
+
+    try {
+      const nueva = await apiFetch<TurnoGuardia>('/api/guardias/abrir', {
+        method: 'POST',
+        body: JSON.stringify({ esDiaFestivo: esDiaFestivoCheck })
+      });
+      setGuardiaActiva(nueva);
+      setSuccessMsg('¡Turno de guardia aperturado con éxito!');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Error al abrir la guardia');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleCerrarGuardia = async () => {
+    if (!guardiaActiva) return;
+    if (!window.confirm('¿Estás seguro de cerrar tu turno de guardia?')) return;
+
+    setActionLoading(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    try {
+      await apiFetch<TurnoGuardia>(`/api/guardias/cerrar/${guardiaActiva.id}`, {
+        method: 'POST'
+      });
+      setGuardiaActiva(null);
+      setActividadesGuardia([]);
+      setSuccessMsg('Turno de guardia cerrado exitosamente.');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Error al cerrar la guardia');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleGuardarActividad = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!guardiaActiva) return;
+
+    setGuardandoActividad(true);
+    setErrorMsg(null);
+
+    try {
+      const payload: GuardarActividadGuardiaPayload = {
+        unidadId: nuevaActividad.unidadId,
+        fecha: hoyStr,
+        horaInicio: nuevaActividad.horaInicio,
+        horaFin: nuevaActividad.horaFin,
+        tipoActividad: nuevaActividad.tipoActividad,
+        sistemaAfectado: nuevaActividad.sistemaAfectado,
+        titulo: nuevaActividad.titulo,
+        descripcion: nuevaActividad.descripcion,
+        solucion: nuevaActividad.solucion,
+        estado: 'Completada',
+        requiereSeguimientoLunes: nuevaActividad.requiereSeguimientoLunes,
+        detalleSeguimiento: nuevaActividad.detalleSeguimiento,
+        esGuardiaExtraordinaria: guardiaActiva.esDiaFestivo
+      };
+
+      await apiFetch(`/api/guardias/${guardiaActiva.id}/actividades`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+
+      setSuccessMsg('Actividad de guardia registrada y marcada como resuelta.');
+      setNuevaActividad({
+        ...nuevaActividad,
+        titulo: '',
+        descripcion: '',
+        solucion: '',
+        detalleSeguimiento: '',
+        requiereSeguimientoLunes: false
+      });
+      cargarActividadesDeLaGuardia(guardiaActiva.id);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'No se pudo registrar la actividad');
+    } finally {
+      setGuardandoActividad(false);
+    }
+  };
+
+  const handleConsultarReporte = async () => {
+    setLoadingReporte(true);
+    setErrorMsg(null);
+    try {
+      const data = await apiFetch<ReportePagosResponse>(
+        `/api/guardias/reporte-pagos?inicio=${filtroInicio}&fin=${filtroFin}`
+      );
+      setReportePagos(data);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Error al generar el reporte de pagos');
+    } finally {
+      setLoadingReporte(false);
+    }
+  };
+
+  const handleEnviarReporteCorreo = async () => {
+    if (!reportePagos) return;
+    setEnviandoCorreo(true);
+    setErrorMsg(null);
+    try {
+      await apiFetch('/api/guardias/reporte-pagos/notificar', {
+        method: 'POST',
+        body: JSON.stringify({
+          fechaInicio: filtroInicio,
+          fechaFin: filtroFin,
+          destinatarios: destinatariosEmail.split(',').map(e => e.trim()),
+          reporte: reportePagos
+        })
+      });
+      setSuccessMsg('Reporte de pagos enviado por correo a RH y Finanzas exitosamente.');
+      setModalEmailOpen(false);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Fallo al enviar correo con el reporte');
+    } finally {
+      setEnviandoCorreo(false);
+    }
   };
 
   return (
-    <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
-      {/* VISTA 1: LISTADO DE GUARDIAS (NIVEL MAESTRO) */}
-      {!guardiaSeleccionadaId ? (
-        <>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+    <div className="p-6 max-w-7xl mx-auto space-y-6">
+      
+      {/* HEADER PRINCIPAL */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
+              <Shield className="w-5 h-5" />
+            </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="p-2 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20">
-                  <ShieldAlert className="w-5 h-5" />
-                </span>
-                <h1 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  Guardias de Sistemas
-                </h1>
+              <h1 className="text-xl font-bold text-white tracking-tight">Módulo de Guardias de Sistemas</h1>
+              <p className="text-xs text-slate-400">Control operativo de fin de semana, días festivos y nómina de dispersión ($750 MXN)</p>
+            </div>
+          </div>
+        </div>
+
+        {/* SELECTOR DE PESTAÑAS */}
+        <div className="flex bg-slate-900 border border-slate-800 p-1 rounded-xl">
+          <button
+            onClick={() => setActiveTab('operacion')}
+            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
+              activeTab === 'operacion' 
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' 
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Turno de Guardia
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('reportes');
+              if (!reportePagos) handleConsultarReporte();
+            }}
+            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
+              activeTab === 'reportes' 
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' 
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Reporte de Pagos ($750)
+          </button>
+        </div>
+      </div>
+
+      {/* ALERTAS GENERALES */}
+      {errorMsg && (
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between text-rose-300 text-xs">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
+            <span>{errorMsg}</span>
+          </div>
+          <button onClick={() => setErrorMsg(null)} className="text-slate-400 hover:text-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {successMsg && (
+        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-emerald-300 text-xs">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+            <span>{successMsg}</span>
+          </div>
+          <button onClick={() => setSuccessMsg(null)} className="text-slate-400 hover:text-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* PESTAÑA 1: OPERACIÓN EN VIVO */}
+      {activeTab === 'operacion' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          {/* PANEL DE ESTADO / APERTURA */}
+          <div className="lg:col-span-1 bg-slate-900/60 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Estado de Guardia</span>
+                {guardiaActiva ? (
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 animate-pulse">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    Guardia Abierta
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400">
+                    Sin turno activo
+                  </span>
+                )}
               </div>
-              <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Registra tu turno de fin de semana y accede a él para capturar las actividades del día.
-              </p>
+
+              {loadingGuardia ? (
+                <div className="py-12 flex flex-col items-center justify-center text-slate-400">
+                  <Loader2 className="w-6 h-6 animate-spin text-blue-500 mb-2" />
+                  <span className="text-xs">Consultando turno...</span>
+                </div>
+              ) : guardiaActiva ? (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-slate-400">Responsable:</span>
+                      <span className="font-bold text-white">{guardiaActiva.nombreUsuario}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-slate-400">Inicio de Turno:</span>
+                      <span className="text-slate-200">{new Date(guardiaActiva.fechaInicioUtc).toLocaleTimeString()}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-slate-400">Tipo de Jornada:</span>
+                      <span className="font-semibold text-blue-400">
+                        {guardiaActiva.esDiaFestivo ? 'Día festivo' : 'Fin de semana'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-slate-400">Cierre automático:</span>
+                      <span className="text-amber-400 font-mono">02:00 AM (Hangfire)</span>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={handleCerrarGuardia}
+                    disabled={actionLoading}
+                    className="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition-all shadow-lg shadow-rose-600/20 active:scale-95 flex items-center justify-center gap-2"
+                  >
+                    {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Clock className="w-4 h-4" />}
+                    Cerrar Guardia Manualmente
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {!esFinDeSemana && (
+                    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5">
+                      <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                      <p className="text-xs text-amber-300 leading-relaxed">
+                        Hoy es día hábil. Solo puedes aperturar guardia si se trata de un <strong>Día festivo oficial</strong>.
+                      </p>
+                    </div>
+                  )}
+
+                  {/* CHECKBOX DE DÍA FESTIVO */}
+                  <label className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 cursor-pointer select-none transition-all">
+                    <input
+                      type="checkbox"
+                      checked={esDiaFestivoCheck}
+                      onChange={(e) => setEsDiaFestivoCheck(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-blue-500/30"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-white block">Es Día Festivo Oficial</span>
+                      <span className="text-[11px] text-slate-400">Habilita la guardia entre semana y clasifica las actividades como "Día festivo".</span>
+                    </div>
+                  </label>
+
+                  <button
+                    onClick={handleAbrirGuardia}
+                    disabled={actionLoading || !puedeAbrirGuardia}
+                    className={`w-full py-3.5 px-4 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
+                      puedeAbrirGuardia 
+                        ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-500/20 active:scale-95' 
+                        : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700/50'
+                    }`}
+                  >
+                    {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shield className="w-4 h-4" />}
+                    Aperturar Guardia de Sistemas
+                  </button>
+                </div>
+              )}
             </div>
 
-            <button
-              onClick={() => {
-                setErrorMsg(null);
-                setModalNuevaGuardia(true);
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm transition-colors cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              Iniciar Guardia
-            </button>
+            <div className="mt-6 pt-4 border-t border-slate-800 text-[11px] text-slate-500 flex justify-between">
+              <span>Tarifa oficial:</span>
+              <span className="text-slate-300 font-semibold">$750.00 MXN / Día</span>
+            </div>
           </div>
 
-          {/* Grid de Guardias */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {cargandoGuardias ? (
-              <p className="text-slate-400 text-sm">Cargando turnos de guardia...</p>
-            ) : guardias.length === 0 ? (
-              <div className="col-span-full p-12 text-center bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
-                <ShieldAlert className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                <p className="text-slate-700 dark:text-slate-300 font-medium">No hay guardias registradas.</p>
-                <p className="text-xs text-slate-500 mt-1">Inicia tu guardia para comenzar a cargar actividades.</p>
-              </div>
-            ) : (
-              guardias.map((g) => (
-                <div
-                  key={g.id}
-                  onClick={() => setGuardiaSeleccionadaId(g.id)}
-                  className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500/50 shadow-sm cursor-pointer transition-all hover:shadow-md space-y-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded">
-                      {g.folio}
-                    </span>
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
-                        g.estado === 'ABIERTA'
-                          ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-                          : 'bg-slate-500/10 text-slate-400'
-                      }`}
-                    >
-                      {g.estado}
-                    </span>
+          {/* FORMULARIO DE ACTIVIDADES DE GUARDIA */}
+          <div className="lg:col-span-2 bg-slate-900/60 border border-slate-800 rounded-2xl p-6">
+            <h2 className="text-sm font-bold text-white uppercase tracking-wider mb-4 flex items-center gap-2">
+              <Plus className="w-4 h-4 text-blue-400" />
+              Captura de Actividad de Guardia
+            </h2>
+
+            {guardiaActiva ? (
+              <form onSubmit={handleGuardarActividad} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Título de la Incidencia</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ej. Error en sincronización de comandas"
+                      value={nuevaActividad.titulo}
+                      onChange={(e) => setNuevaActividad({ ...nuevaActividad, titulo: e.target.value })}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-blue-500 outline-none"
+                    />
                   </div>
 
                   <div>
-                    <div className="flex items-center gap-1.5 text-slate-900 dark:text-slate-100 font-bold text-base">
-                      <Calendar className="w-4 h-4 text-slate-400" />
-                      <span>{g.diaSemana}, {g.fecha}</span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Responsable: <strong className="text-slate-700 dark:text-slate-300">{g.usuarioNombre}</strong>
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
-                    <span className="text-slate-500">
-                      Actividades: <strong className="text-slate-800 dark:text-slate-200">{g.totalActividades}</strong>
-                    </span>
-
-                    {g.tienePendientesLunes && (
-                      <span className="text-amber-500 font-semibold flex items-center gap-1">
-                        <AlertTriangle className="w-3.5 h-3.5" /> Traspaso Lunes
-                      </span>
-                    )}
-
-                    <span className="text-blue-500 font-semibold flex items-center gap-0.5">
-                      Ver <ChevronRight className="w-4 h-4" />
-                    </span>
+                    <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Sistema Afectado</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ej. Micros POS / SQL Server / Terminal Banamex"
+                      value={nuevaActividad.sistemaAfectado}
+                      onChange={(e) => setNuevaActividad({ ...nuevaActividad, sistemaAfectado: e.target.value })}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-blue-500 outline-none"
+                    />
                   </div>
                 </div>
-              ))
-            )}
-          </div>
-        </>
-      ) : (
-        /* VISTA 2: DETALLE DE LA GUARDIA (ACTIVIDADES DEL DÍA) */
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <button
-              onClick={() => setGuardiaSeleccionadaId(null)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-blue-500 cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" /> Volver al listado de Guardias
-            </button>
 
-            {guardiaActiva?.estado === 'ABIERTA' && (
-              <button
-                onClick={() => setModalCerrarGuardia(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-                Cerrar Guardia / Entregar Turno
-              </button>
-            )}
-          </div>
-
-          {/* Banner de Cabecera de la Guardia */}
-          {guardiaActiva && (
-            <div className="p-5 rounded-xl bg-slate-900 text-white border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs px-2.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                    {guardiaActiva.folio}
-                  </span>
-                  <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">
-                    {guardiaActiva.estado}
-                  </span>
-                </div>
-                <h2 className="text-lg md:text-xl font-bold mt-1.5">
-                  Turno de {guardiaActiva.diaSemana} - {guardiaActiva.fecha}
-                </h2>
-                <p className="text-xs text-slate-400 mt-1">
-                  Atendido por <strong>{guardiaActiva.usuarioNombre}</strong> ({guardiaActiva.unidadNombre})
-                </p>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="text-right">
-                  <p className="text-xs text-slate-400">Total Actividades</p>
-                  <p className="text-xl font-bold text-white">{guardiaActiva.actividades?.length || 0}</p>
-                </div>
-                <button
-                  onClick={abrirModalNuevaActividad}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-semibold cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  Registrar Actividad
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Listado de Actividades del Día */}
-          <div className="space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              Actividades Atendidas Durante la Guardia
-            </h3>
-
-            {guardiaActiva?.actividades?.length === 0 ? (
-              <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
-                <FileText className="w-6 h-6 text-slate-400 mx-auto mb-2" />
-                <p className="text-xs text-slate-500">Aún no has registrado ninguna actividad en esta guardia.</p>
-              </div>
-            ) : (
-              guardiaActiva?.actividades?.map((act) => (
-                <div
-                  key={act.id}
-                  className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded bg-blue-500/10 text-blue-500">
-                        {act.tipoActividad}
-                      </span>
-                      <span className="text-xs text-slate-400 flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5" />
-                        {act.horaInicio.substring(0, 5)} - {act.horaFin.substring(0, 5)} ({act.duracionMinutos} min)
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => abrirModalEditarActividad(act)}
-                        className="p-1 text-slate-400 hover:text-blue-500"
-                        title="Editar"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => eliminarActividadMutation.mutate(act.id)}
-                        className="p-1 text-slate-400 hover:text-red-500"
-                        title="Eliminar"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm">{act.titulo}</h4>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 whitespace-pre-wrap">{act.descripcion}</p>
-
-                  {act.solucion && (
-                    <div className="p-2.5 rounded bg-emerald-500/10 text-xs text-emerald-800 dark:text-emerald-300">
-                      <strong>Acción / Solución:</strong> {act.solucion}
-                    </div>
-                  )}
-
-                  {act.requiereSeguimientoLunes && (
-                    <div className="p-2.5 rounded bg-amber-500/10 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-1.5">
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <div>
-                        <strong>Traspaso para el Lunes:</strong> {act.detalleSeguimiento || 'Seguimiento requerido.'}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* MODAL INICIAR GUARDIA */}
-      {modalNuevaGuardia && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">Iniciar Turno de Guardia</h3>
-              <button onClick={() => setModalNuevaGuardia(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {errorMsg && (
-              <p className="p-2 text-xs bg-red-500/10 text-red-500 rounded">{errorMsg}</p>
-            )}
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold block mb-1">Fecha de la Guardia</label>
-                <input
-                  type="date"
-                  value={formGuardia.fecha}
-                  onChange={(e) => setFormGuardia({ ...formGuardia, fecha: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                />
-              </div>
-
-              <div>
-                <label className="font-semibold block mb-1">Unidad Operativa</label>
-                <select
-                  value={formGuardia.unidadId}
-                  onChange={(e) => setFormGuardia({ ...formGuardia, unidadId: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                >
-                  {unidades.map((u) => (
-                    <option key={u.id} value={u.id}>{u.nombre}</option>
-                  ))}
-                </select>
-              </div>
-
-              <label className="flex items-center gap-2 cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={formGuardia.esGuardiaExtraordinaria}
-                  onChange={(e) => setFormGuardia({ ...formGuardia, esGuardiaExtraordinaria: e.target.checked })}
-                  className="rounded text-blue-600"
-                />
-                <span>Guardia Extraordinaria / Feriado (Permite entre semana)</span>
-              </label>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-              <button
-                onClick={() => setModalNuevaGuardia(false)}
-                className="px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-100 rounded"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={() => crearGuardiaMutation.mutate(formGuardia)}
-                disabled={crearGuardiaMutation.isPending}
-                className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded font-medium"
-              >
-                {crearGuardiaMutation.isPending ? 'Creando...' : 'Iniciar Turno'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL AGREGAR / EDITAR ACTIVIDAD */}
-      {modalActividad && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
-          <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
-                {actividadEditar ? 'Editar Actividad' : 'Registrar Actividad del Día'}
-              </h3>
-              <button onClick={() => setModalActividad(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {errorMsg && (
-              <p className="p-2 text-xs bg-red-500/10 text-red-500 rounded">{errorMsg}</p>
-            )}
-
-            <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold block mb-1">Hora Inicio</label>
-                  <input
-                    type="time"
-                    value={formActividad.horaInicio}
-                    onChange={(e) => setFormActividad({ ...formActividad, horaInicio: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                  />
-                </div>
-                <div>
-                  <label className="font-semibold block mb-1">Hora Fin</label>
-                  <input
-                    type="time"
-                    value={formActividad.horaFin}
-                    onChange={(e) => setFormActividad({ ...formActividad, horaFin: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-semibold block mb-1">Tipo de Atención</label>
-                <select
-                  value={formActividad.tipoActividad}
-                  onChange={(e) => setFormActividad({ ...formActividad, tipoActividad: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                >
-                  {TIPOS_ACTIVIDAD.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="font-semibold block mb-1">Título de la Actividad *</label>
-                <input
-                  type="text"
-                  placeholder="Ej. Reseteo de servicio de base de datos"
-                  value={formActividad.titulo}
-                  onChange={(e) => setFormActividad({ ...formActividad, titulo: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                />
-              </div>
-
-              <div>
-                <label className="font-semibold block mb-1">Descripción de  la actividad*</label>
-                <textarea
-                  rows={2}
-                  placeholder="Detalles del reporte o problema..."
-                  value={formActividad.descripcion}
-                  onChange={(e) => setFormActividad({ ...formActividad, descripcion: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                />
-              </div>
-
-              <div>
-                <label className="font-semibold block mb-1">Solución Aplicada</label>
-                <textarea
-                  rows={2}
-                  placeholder="Acciones correctivas..."
-                  value={formActividad.solucion}
-                  onChange={(e) => setFormActividad({ ...formActividad, solucion: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                />
-              </div>
-
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg space-y-2">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formActividad.requiereSeguimientoLunes}
-                    onChange={(e) => setFormActividad({ ...formActividad, requiereSeguimientoLunes: e.target.checked })}
-                    className="rounded text-blue-600"
-                  />
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    Requiere seguimiento el Lunes (Traspaso al equipo)
-                  </span>
-                </label>
-
-                {formActividad.requiereSeguimientoLunes && (
+                  <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Descripción del Problema</label>
                   <textarea
                     rows={2}
-                    placeholder="Indica qué tarea debe realizar el equipo regular el lunes..."
-                    value={formActividad.detalleSeguimiento}
-                    onChange={(e) => setFormActividad({ ...formActividad, detalleSeguimiento: e.target.value })}
-                    className="w-full px-3 py-2 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    required
+                    placeholder="Detalla lo reportado por la sucursal..."
+                    value={nuevaActividad.descripcion}
+                    onChange={(e) => setNuevaActividad({ ...nuevaActividad, descripcion: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:border-blue-500 outline-none resize-none"
                   />
-                )}
-              </div>
-            </div>
+                </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-              <button
-                onClick={() => setModalActividad(false)}
-                className="px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-100 rounded"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={() => guardarActividadMutation.mutate(formActividad)}
-                disabled={guardarActividadMutation.isPending}
-                className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded font-medium"
-              >
-                {guardarActividadMutation.isPending ? 'Guardando...' : 'Guardar Actividad'}
-              </button>
-            </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Solución Aplicada (Resuelta)</label>
+                  <textarea
+                    rows={2}
+                    required
+                    placeholder="Describe los pasos con los que se solucionó el incidente..."
+                    value={nuevaActividad.solucion}
+                    onChange={(e) => setNuevaActividad({ ...nuevaActividad, solucion: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:border-blue-500 outline-none resize-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Hora Inicio</label>
+                    <input
+                      type="time"
+                      value={nuevaActividad.horaInicio}
+                      onChange={(e) => setNuevaActividad({ ...nuevaActividad, horaInicio: e.target.value })}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Hora Fin</label>
+                    <input
+                      type="time"
+                      value={nuevaActividad.horaFin}
+                      onChange={(e) => setNuevaActividad({ ...nuevaActividad, horaFin: e.target.value })}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                    />
+                  </div>
+
+                  <div className="flex items-center pt-5">
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={nuevaActividad.requiereSeguimientoLunes}
+                        onChange={(e) => setNuevaActividad({ ...nuevaActividad, requiereSeguimientoLunes: e.target.checked })}
+                        className="w-4 h-4 rounded bg-slate-950 border-slate-700 text-blue-600"
+                      />
+                      <span className="text-xs text-slate-300">Requiere seguimiento el lunes</span>
+                    </label>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={guardandoActividad}
+                  className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl transition-all shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2"
+                >
+                  {guardandoActividad ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  Registrar Actividad Resuelta en Guardia
+                </button>
+              </form>
+            ) : (
+              <div className="py-16 text-center border border-dashed border-slate-800 rounded-xl">
+                <Shield className="w-8 h-8 text-slate-600 mx-auto mb-2" />
+                <h3 className="text-sm font-semibold text-slate-300">Debes abrir turno para registrar actividades</h3>
+                <p className="text-xs text-slate-500 mt-1">Una vez abierta la guardia, todas las actividades se registrarán directamente en el portafolio como resueltas.</p>
+              </div>
+            )}
           </div>
+
         </div>
       )}
 
-      {/* MODAL CERRAR GUARDIA */}
-      {modalCerrarGuardia && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl">
-            <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">Cerrar y Entregar Guardia</h3>
-            <p className="text-xs text-slate-500">
-              Al cerrar la guardia, el turno quedará marcado como concluido con las observaciones finales.
-            </p>
-
-            <div className="space-y-3 text-xs">
+      {/* PESTAÑA 2: REPORTE DE PAGOS ($750 MXN) */}
+      {activeTab === 'reportes' && (
+        <div className="space-y-6">
+          
+          {/* BARRA DE FILTROS */}
+          <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col md:flex-row items-end justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               <div>
-                <label className="font-semibold block mb-1">Hora Fin del Turno</label>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Fecha Inicio</label>
                 <input
-                  type="time"
-                  value={formCierre.horaFinTurno}
-                  onChange={(e) => setFormCierre({ ...formCierre, horaFinTurno: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  type="date"
+                  value={filtroInicio}
+                  onChange={(e) => setFiltroInicio(e.target.value)}
+                  className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none"
                 />
               </div>
 
               <div>
-                <label className="font-semibold block mb-1">Observaciones Finales / Novedades</label>
-                <textarea
-                  rows={3}
-                  placeholder="Novedades para el equipo regular, llamadas pendientes, incidencias no resueltas..."
-                  value={formCierre.observacionesEntrega}
-                  onChange={(e) => setFormCierre({ ...formCierre, observacionesEntrega: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Fecha Fin</label>
+                <input
+                  type="date"
+                  value={filtroFin}
+                  onChange={(e) => setFiltroFin(e.target.value)}
+                  className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none"
                 />
+              </div>
+
+              <button
+                onClick={handleConsultarReporte}
+                disabled={loadingReporte}
+                className="h-9 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs transition-all flex items-center gap-2"
+              >
+                {loadingReporte ? <Loader2 className="w-4 h-4 animate-spin" /> : <Calendar className="w-4 h-4 text-blue-400" />}
+                Filtrar Corte
+              </button>
+            </div>
+
+            <button
+              onClick={() => setModalEmailOpen(true)}
+              disabled={!reportePagos || reportePagos.granTotal === 0}
+              className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all shadow-lg shadow-emerald-600/20 flex items-center gap-2 disabled:opacity-50"
+            >
+              <Mail className="w-4 h-4" />
+              Enviar Reporte a RH / Finanzas
+            </button>
+          </div>
+
+          {/* TABLA DE NÓMINA DE GUARDIAS */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden">
+            <div className="p-5 border-b border-slate-800 flex justify-between items-center">
+              <div>
+                <h3 className="text-sm font-bold text-white">Desglose de Pago por Colaborador ($750 / Turno)</h3>
+                <p className="text-xs text-slate-400 mt-0.5">Cálculo de turnos concluidos en el periodo seleccionado.</p>
+              </div>
+              {reportePagos && (
+                <div className="text-right">
+                  <span className="text-xs text-slate-400 block">Total a Dispersar</span>
+                  <span className="text-lg font-extrabold text-emerald-400 font-mono">
+                    ${reportePagos.granTotal.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-950/80 text-slate-400 uppercase font-semibold text-[10px] tracking-wider border-b border-slate-800">
+                  <tr>
+                    <th className="py-3 px-4">Colaborador</th>
+                    <th className="py-3 px-4 text-center">Días Trabajados</th>
+                    <th className="py-3 px-4">Fechas de Guardias</th>
+                    <th className="py-3 px-4 text-right">Monto Unitario</th>
+                    <th className="py-3 px-4 text-right">Total a Pagar</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60 text-slate-200">
+                  {loadingReporte ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 text-center text-slate-400">
+                        <Loader2 className="w-6 h-6 animate-spin text-blue-500 mx-auto mb-2" />
+                        Calculando nómina...
+                      </td>
+                    </tr>
+                  ) : reportePagos && reportePagos.desgloseUsuarios.length > 0 ? (
+                    reportePagos.desgloseUsuarios.map((u) => (
+                      <tr key={u.usuarioId} className="hover:bg-slate-800/30 transition-colors">
+                        <td className="py-3 px-4 font-bold text-white flex items-center gap-2">
+                          <UserCheck className="w-4 h-4 text-blue-400" />
+                          {u.nombre}
+                        </td>
+                        <td className="py-3 px-4 text-center font-bold text-blue-300">
+                          {u.diasTrabajados} días
+                        </td>
+                        <td className="py-3 px-4 text-slate-400">
+                          {u.fechasGuardia.join(', ')}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-slate-400">
+                          $750.00
+                        </td>
+                        <td className="py-3 px-4 text-right font-bold text-emerald-400 font-mono">
+                          ${u.totalAPagar.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-500">
+                        No hay guardias registradas en el rango de fechas seleccionado.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      )}
+
+      {/* MODAL DE CONFIRMACIÓN DE ENVÍO DE CORREO */}
+      {modalEmailOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                <Send className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-white">Confirmar Envío de Reporte</h3>
+                <p className="text-xs text-slate-400">Esta acción notificará formalmente a las áreas de Recursos Humanos y Finanzas.</p>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-400">Periodo de Nómina:</span>
+                <span className="text-white font-semibold">{filtroInicio} al {filtroFin}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Monto Total a Dispersar:</span>
+                <span className="text-emerald-400 font-bold font-mono">
+                  ${reportePagos?.granTotal.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Destinatarios (Separados por coma)</label>
+              <textarea
+                rows={2}
+                value={destinatariosEmail}
+                onChange={(e) => setDestinatariosEmail(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:border-blue-500 outline-none"
+              />
+            </div>
+
+            <div className="flex gap-3 justify-end pt-2">
               <button
-                onClick={() => setModalCerrarGuardia(false)}
-                className="px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-100 rounded"
+                onClick={() => setModalEmailOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
               >
                 Cancelar
               </button>
               <button
-                onClick={() => cerrarGuardiaMutation.mutate(formCierre)}
-                disabled={cerrarGuardiaMutation.isPending}
-                className="px-3 py-1.5 text-xs bg-amber-600 hover:bg-amber-700 text-white rounded font-medium"
+                onClick={handleEnviarReporteCorreo}
+                disabled={enviandoCorreo}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all flex items-center gap-2 shadow-lg shadow-emerald-600/20"
               >
-                {cerrarGuardiaMutation.isPending ? 'Cerrando...' : 'Confirmar Cierre'}
+                {enviandoCorreo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                Confirmar y Enviar Reporte
               </button>
             </div>
           </div>
         </div>
       )}
+
     </div>
   );
-};
+}
