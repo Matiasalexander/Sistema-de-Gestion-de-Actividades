@@ -55,7 +55,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<ChatGrupo> ChatGrupos => Set<ChatGrupo>();
     public DbSet<ChatGrupoMiembro> ChatGrupoMiembros => Set<ChatGrupoMiembro>();
     public DbSet<ChatMensaje> ChatMensajes => Set<ChatMensaje>();
-    public DbSet<Guardia> Guardias => Set<Guardia>();
+
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
