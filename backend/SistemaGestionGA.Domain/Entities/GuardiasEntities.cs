@@ -47,12 +47,17 @@ public class Guardia
     public decimal MontoPago { get; set; } = 750.00m;
 
     // Auditoría
-    public DateTime FechaCreacionUtc { get; set; }
-        = DateTime.UtcNow;
+// Auditoría
+public DateTime FechaCreacionUtc { get; set; }
+    = DateTime.UtcNow;
 
-    public DateTime? FechaSolicitudPagoUtc { get; set; }
+// Compatibilidad temporal con el controlador anterior
+public DateTime? FechaCierreUtc { get; set; }
 
-    public DateTime? FechaConfirmacionPagoUtc { get; set; }
+// Control de pagos
+public DateTime? FechaSolicitudPagoUtc { get; set; }
+
+public DateTime? FechaConfirmacionPagoUtc { get; set; }
 
     // Actividades de la guardia
     public List<GuardiaActividad> Actividades { get; set; }

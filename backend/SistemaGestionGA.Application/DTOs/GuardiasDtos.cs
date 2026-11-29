@@ -1,10 +1,14 @@
-﻿using System;
+﻿
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace SistemaGestionGA.Application.DTOs;
 
-// --- DTOs de Guardia (Cabecera) ---
+// =======================================================
+// DTO DE CONSULTA DE GUARDIA
+// =======================================================
+
 public record GuardiaDto(
     int Id,
     string Folio,
@@ -17,32 +21,46 @@ public record GuardiaDto(
     string? DepartamentoNombre,
     DateOnly Fecha,
     string DiaSemana,
-    TimeOnly? HoraInicioTurno,
-    TimeOnly? HoraFinTurno,
+    bool EsDiaFestivo,
+    string? MotivoDiaFestivo,
+    bool EsGuardiaAdicional,
+    string? MotivoGuardiaAdicional,
     string Estado,
-    string? ObservacionesEntrega,
-    bool EsGuardiaExtraordinaria,
+    string EstadoPago,
+    decimal MontoPago,
     int TotalActividades,
-    int TotalMinutos,
-    bool TienePendientesLunes,
     DateTime FechaCreacionUtc,
     IReadOnlyList<GuardiaActividadDto>? Actividades = null
 );
 
+// =======================================================
+// DTO PARA REGISTRAR GUARDIA
+// =======================================================
+
 public record CrearGuardiaDto(
-    [Required] int UnidadId,
-    [Required] DateOnly Fecha,
-    TimeOnly? HoraInicioTurno,
-    TimeOnly? HoraFinTurno,
-    string? ObservacionesEntrega,
-    bool EsGuardiaExtraordinaria
+    [Required]
+    [Range(1, int.MaxValue)]
+    int UnidadId,
+
+    [Required]
+    DateOnly Fecha,
+
+    bool EsDiaFestivo,
+
+    [MaxLength(1000)]
+    string? MotivoDiaFestivo,
+
+    bool EsGuardiaAdicional,
+
+    [MaxLength(1000)]
+    string? MotivoGuardiaAdicional
 );
 
-public record CerrarGuardiaDto(
-    TimeOnly? HoraFinTurno,
-    string? ObservacionesEntrega
-);
-// --- DTOs de Actividad de Guardia (Detalle) ---
+// =======================================================
+// DTO DE ACTIVIDAD DE GUARDIA
+// Conservado para la siguiente fase.
+// =======================================================
+
 public record GuardiaActividadDto(
     int Id,
     int GuardiaId,
@@ -61,16 +79,37 @@ public record GuardiaActividadDto(
     DateTime FechaCreacionUtc
 );
 
+// =======================================================
+// DTO PARA REGISTRAR ACTIVIDADES
+// Se integrará con Actividades en la fase 3B.
+// =======================================================
+
 public record GuardarGuardiaActividadDto(
-    [Required] TimeOnly HoraInicio,
-    [Required] TimeOnly HoraFin,
-    [Required, MaxLength(60)] string TipoActividad,
-    [Required, MaxLength(250)] string Titulo,
-    [Required] string Descripcion,
+    [Required]
+    TimeOnly HoraInicio,
+
+    [Required]
+    TimeOnly HoraFin,
+
+    [Required, MaxLength(60)]
+    string TipoActividad,
+
+    [Required, MaxLength(250)]
+    string Titulo,
+
+    [Required]
+    string Descripcion,
+
     string? Solucion,
-    [Required, MaxLength(30)] string Estado,
+
+    [Required, MaxLength(30)]
+    string Estado,
+
     int? TicketRelacionadoId,
+
     string? FolioTicketExterno,
+
     bool RequiereSeguimientoLunes,
+
     string? DetalleSeguimiento
 );
