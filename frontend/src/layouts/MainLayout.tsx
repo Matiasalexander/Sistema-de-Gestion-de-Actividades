@@ -74,18 +74,31 @@ export const MainLayout: React.FC = () => {
         accessTokenFactory: () => tokenStorage.getAccess() || "",
       })
       .withAutomaticReconnect()
+      .configureLogging(signalR.LogLevel.Warning)
       .build();
 
     connection.on("NuevaNotificacion", (nueva: NotificacionItem) => {
       setNotificaciones((prev) => [nueva, ...prev]);
     });
 
-    connection.start().catch(() => {
-      // fallback silencioso si el socket aún no está disponible
-    });
+    let cancelado = false;
+    let startPromise: Promise<void> | null = null;
+
+    const startTimer = window.setTimeout(() => {
+      if (cancelado) return;
+      startPromise = connection.start().catch(() => {
+        // fallback silencioso si el socket aún no está disponible
+      });
+    }, 0);
 
     return () => {
-      connection.stop();
+      cancelado = true;
+      window.clearTimeout(startTimer);
+      if (startPromise) {
+        startPromise.finally(() => {
+          connection.stop().catch(() => {});
+        });
+      }
     };
   }, []);
 
@@ -114,6 +127,12 @@ export const MainLayout: React.FC = () => {
       label: "Actividades",
       icon: CheckSquare,
       visible: tienePermiso("actividades.ver"),
+    },
+    {
+      to: "/guardias",
+      label: "Guardias de Sistemas",
+      icon: ShieldAlert,
+      visible: accesoSistemas,
     },
     { to: "/chat", label: "Chats", icon: MessageSquareText, visible: true },
     {
@@ -147,32 +166,6 @@ export const MainLayout: React.FC = () => {
       icon: Settings,
       visible: true,
     },
-    {
-      to: "/",
-      label: "Dashboard Ejecutivo",
-      icon: LayoutDashboard,
-      visible: true,
-    },
-    {
-      to: "/proyectos",
-      label: "Proyectos",
-      icon: FolderKanban,
-      visible: tienePermiso("proyectos.ver"),
-    },
-    {
-      to: "/actividades",
-      label: "Actividades",
-      icon: CheckSquare,
-      visible: tienePermiso("actividades.ver"),
-    },
-    // NUEVO ÍTEM DE GUARDIAS:
-    {
-      to: "/guardias",
-      label: "Guardias de Sistemas",
-      icon: ShieldAlert,
-      visible: accesoSistemas, // Visible ÚNICAMENTE para el departamento de Sistemas
-    },
-    { to: "/chat", label: "Chats", icon: MessageSquareText, visible: true },
   ];
 
   return (
