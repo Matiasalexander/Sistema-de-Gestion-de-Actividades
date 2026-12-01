@@ -1,14 +1,19 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
-import { apiFetch } from '../../services/api';
+import { apiFetch, UsuarioLista } from '../../services/api';
 import '../../styles/GuardiasPage.css';
 import { GuardiaDto, CreateGuardiaDto, DetalleGuardiaDto } from '../guardias/types/guardias.types';
 
 export const GuardiasPage: React.FC = () => {
-  const { tienePermiso } = useAuth();
+  const {unidadActivaId, tienePermiso} = useAuth();
   const queryClient = useQueryClient();
 
+  //consulta los usuarios para obtener los IDS reales
+  const { data: directorio = [] } = useQuery<UsuarioLista[]>({
+    queryKey: ['directorio'],
+    queryFn: () => apiFetch<UsuarioLista[]>('/api/usuarios/directorio'),
+  });
   // Estados de vista y control
   const [vistaActiva, setVistaActiva] = useState<'calendario' | 'todas' | 'mis-guardias'>('calendario');
   const [busqueda, setBusqueda] = useState<string>('');
@@ -20,13 +25,21 @@ export const GuardiasPage: React.FC = () => {
   const [guardiaDetalle, setGuardiaDetalle] = useState<DetalleGuardiaDto | null>(null);
 
   // Formulario nueva guardia
-  const [nuevoForm, setNuevoForm] = useState<CreateGuardiaDto>({
+  const [nuevoForm, setNuevoForm] = useState<{
+    titulo: string;
+    ubicacion: string;
+    fecha: string;
+    horaInicio: string;
+    horaFin: string;
+    usuarioId: number;
+    observaciones: string;
+  }>({
     titulo: '',
     ubicacion: '',
     fecha: new Date().toISOString().slice(0, 10),
     horaInicio: '08:00',
     horaFin: '16:00',
-    usuarioAsignado: 'Angel Och',
+    usuarioId: directorio[0]?.id || 1,
     observaciones: '',
   });
 
@@ -43,11 +56,23 @@ export const GuardiasPage: React.FC = () => {
 
   // Mutación para creación de guardia (POST /api/guardias)
   const crearGuardiaMutation = useMutation({
-    mutationFn: (datos: CreateGuardiaDto) =>
-      apiFetch<GuardiaDto>('/api/guardias', {
+    mutationFn: (form: typeof nuevoForm) => {
+      const payload: CreateGuardiaDto = {
+        titulo: form.titulo,
+        ubicacion: form.ubicacion,
+        fecha: form.fecha,
+        horaInicio: `${form.horaInicio}:00`, // Formato TimeSpan HH:mm:ss
+        horaFin: `${form.horaFin}:00`,
+        usuarioId: Number(form.usuarioId),
+        unidadId: Number(unidadActivaId || 1),
+        observaciones: form.observaciones,
+      };
+
+      return apiFetch<GuardiaDto>('/api/guardias', {
         method: 'POST',
-        body: JSON.stringify(datos),
-      }),
+        body: JSON.stringify(payload),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['guardias'] });
       setModalCrearAbierto(false);
@@ -57,11 +82,12 @@ export const GuardiasPage: React.FC = () => {
         fecha: new Date().toISOString().slice(0, 10),
         horaInicio: '08:00',
         horaFin: '16:00',
-        usuarioAsignado: 'Angel Och',
+        usuarioId: directorio[0]?.id || 1,
         observaciones: '',
       });
     },
     onError: (err: any) => {
+      console.error('Detalle del error 400:', err);
       alert(err.message || 'Error al guardar la guardia');
     },
   });
@@ -493,13 +519,15 @@ export const GuardiasPage: React.FC = () => {
                     onChange={(e) => setNuevoForm({ ...nuevoForm, horaFin: e.target.value })}
                   />
                 </div>
-                <div className="ga-form-field">
-                  <label>Personal Asignado</label>
-                  <input
-                    placeholder="Nombre del responsable"
-                    value={nuevoForm.usuarioAsignado}
-                    onChange={(e) => setNuevoForm({ ...nuevoForm, usuarioAsignado: e.target.value })}
-                  />
+                <div className='ga-form-field'>
+                  <label>Colaborador asignado: </label>
+                  <select value={nuevoForm.usuarioId} onChange={(e)=>setNuevoForm({...nuevoForm, usuarioId: Number(e.target.value)})}>
+                    {directorio.map((u)=> (
+                      <option key={u.id} value={u.id}>
+                        {u.nombreCompleto}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

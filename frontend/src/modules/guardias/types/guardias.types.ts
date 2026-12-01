@@ -17,11 +17,11 @@ export interface CreateGuardiaDto {
     titulo: string;
     ubicacion: string;
     fecha: string;
-    horaInicio?:string;
-    horaFin?:string;
-    idUsuario?:number | string;
-    usuarioAsignado?:string;
-    observaciones?:string;
+    horaInicio?: string;
+    horaFin?: string;
+    usuarioId: number;
+    unidadId: number;
+    observaciones?: string;
 }
 export interface DetalleGuardiaDto extends GuardiaDto {
   fechaCreacion?: string;
