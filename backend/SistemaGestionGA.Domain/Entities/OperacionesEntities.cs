@@ -103,6 +103,7 @@ public class ProyectoIntegrante
 
 public class Actividad
 {
+    public Guardia? Guardia { get; set; }
     public int Id { get; set; }
     public string Codigo { get; set; } = string.Empty;
     public int? ProyectoId { get; set; }

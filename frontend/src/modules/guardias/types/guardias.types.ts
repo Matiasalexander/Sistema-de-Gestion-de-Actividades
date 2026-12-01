@@ -26,11 +26,7 @@ export interface CreateGuardiaDto {
 export interface DetalleGuardiaDto extends GuardiaDto {
   fechaCreacion?: string;
   creadoPor?: string;
-  historialEstado?: Array<{
-    estado: EstadoGuardia;
-    fechaCambio: string;
-    usuario: string;
-  }>;
+  actividades: ActividadGuardiaDto[];
 }
 
 export interface MetricasGuardias {
@@ -38,4 +34,13 @@ export interface MetricasGuardias {
   activas: number;
   pendientes: number;
   horasTotales: number;
+}
+//PARA LIGAR LAS ACTIVIDADES GUARDIA
+export interface ActividadGuardiaDto {
+    id: number;
+    titulo: string;
+    descripcion: string;
+    horaRegistro: string;
+    completada: boolean;
+    categoria?: string;
 }

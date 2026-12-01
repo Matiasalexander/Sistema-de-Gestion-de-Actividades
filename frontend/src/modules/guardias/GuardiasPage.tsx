@@ -1,28 +1,72 @@
-import React, { useState, useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '../../auth/AuthContext';
-import { apiFetch, UsuarioLista } from '../../services/api';
-import '../../styles/GuardiasPage.css';
-import { GuardiaDto, CreateGuardiaDto, DetalleGuardiaDto } from '../guardias/types/guardias.types';
+import React, { useState, useMemo } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "../../auth/AuthContext";
+import { apiFetch, UsuarioLista } from "../../services/api";
+import "../../styles/GuardiasPage.css";
+import {
+  GuardiaDto,
+  CreateGuardiaDto,
+  DetalleGuardiaDto,
+} from "../guardias/types/guardias.types";
 
 export const GuardiasPage: React.FC = () => {
-  const {unidadActivaId, tienePermiso} = useAuth();
+  //ESTADO PARA LA NUEVA ACTIVIDAD DENTO DEL MODAL DE DETALLE
+  const [nuevaActividadTexto, setNuevaActividadTexto] = useState("");
+  //VINCULAR ACTIVIDAD A LA GUARDIA ABIERTA
+  const agregarActividadMutation = useMutation({
+    mutationFn: async ({
+      guardiaId,
+      titulo,
+    }: {
+      guardiaId: number;
+      titulo: string;
+    }) => {
+      return apiFetch(`/api/guardias/${guardiaId}/actividades`, {
+        method: "POST",
+        body: JSON.stringify({
+          titulo,
+          horaRegistro: new Date().toLocaleTimeString("es-ES", {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          completada: true,
+          guardiaId,
+        }),
+      });
+    },
+    onSuccess: async () => {
+      setNuevaActividadTexto("");
+      // Refrescamos el detalle de la guardia actual
+      if (guardiaDetalle) {
+        const actualizado = await apiFetch<DetalleGuardiaDto>(
+          `/api/guardias/${guardiaDetalle.id}`,
+        );
+        setGuardiaDetalle(actualizado);
+      }
+      queryClient.invalidateQueries({ queryKey: ["guardias"] });
+    },
+  });
+  //OBTENER UNIDAD
+  const { unidadActivaId, tienePermiso } = useAuth();
   const queryClient = useQueryClient();
 
   //consulta los usuarios para obtener los IDS reales
   const { data: directorio = [] } = useQuery<UsuarioLista[]>({
-    queryKey: ['directorio'],
-    queryFn: () => apiFetch<UsuarioLista[]>('/api/usuarios/directorio'),
+    queryKey: ["directorio"],
+    queryFn: () => apiFetch<UsuarioLista[]>("/api/usuarios/directorio"),
   });
   // Estados de vista y control
-  const [vistaActiva, setVistaActiva] = useState<'calendario' | 'todas' | 'mis-guardias'>('calendario');
-  const [busqueda, setBusqueda] = useState<string>('');
+  const [vistaActiva, setVistaActiva] = useState<
+    "calendario" | "todas" | "mis-guardias"
+  >("calendario");
+  const [busqueda, setBusqueda] = useState<string>("");
   const [fechaSeleccionada, setFechaSeleccionada] = useState<Date>(new Date());
   const [mesActual, setMesActual] = useState<Date>(new Date());
 
   // Estados de modales
   const [modalCrearAbierto, setModalCrearAbierto] = useState<boolean>(false);
-  const [guardiaDetalle, setGuardiaDetalle] = useState<DetalleGuardiaDto | null>(null);
+  const [guardiaDetalle, setGuardiaDetalle] =
+    useState<DetalleGuardiaDto | null>(null);
 
   // Formulario nueva guardia
   const [nuevoForm, setNuevoForm] = useState<{
@@ -34,22 +78,27 @@ export const GuardiasPage: React.FC = () => {
     usuarioId: number;
     observaciones: string;
   }>({
-    titulo: '',
-    ubicacion: '',
+    titulo: "",
+    ubicacion: "",
     fecha: new Date().toISOString().slice(0, 10),
-    horaInicio: '08:00',
-    horaFin: '16:00',
+    horaInicio: "08:00",
+    horaFin: "16:00",
     usuarioId: directorio[0]?.id || 1,
-    observaciones: '',
+    observaciones: "",
   });
 
   // Query React Query con apiFetch (gestiona automáticamente el token JWT)
-  const { data: guardias = [], isLoading: cargando, error } = useQuery<GuardiaDto[]>({
-    queryKey: ['guardias', vistaActiva],
+  const {
+    data: guardias = [],
+    isLoading: cargando,
+    error,
+  } = useQuery<GuardiaDto[]>({
+    queryKey: ["guardias", vistaActiva],
     queryFn: () => {
-      const endpoint = vistaActiva === 'mis-guardias' 
-        ? '/api/guardias/mis-guardias' 
-        : '/api/guardias';
+      const endpoint =
+        vistaActiva === "mis-guardias"
+          ? "/api/guardias/mis-guardias"
+          : "/api/guardias";
       return apiFetch<GuardiaDto[]>(endpoint);
     },
   });
@@ -68,27 +117,27 @@ export const GuardiasPage: React.FC = () => {
         observaciones: form.observaciones,
       };
 
-      return apiFetch<GuardiaDto>('/api/guardias', {
-        method: 'POST',
+      return apiFetch<GuardiaDto>("/api/guardias", {
+        method: "POST",
         body: JSON.stringify(payload),
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['guardias'] });
+      queryClient.invalidateQueries({ queryKey: ["guardias"] });
       setModalCrearAbierto(false);
       setNuevoForm({
-        titulo: '',
-        ubicacion: '',
+        titulo: "",
+        ubicacion: "",
         fecha: new Date().toISOString().slice(0, 10),
-        horaInicio: '08:00',
-        horaFin: '16:00',
+        horaInicio: "08:00",
+        horaFin: "16:00",
         usuarioId: directorio[0]?.id || 1,
-        observaciones: '',
+        observaciones: "",
       });
     },
     onError: (err: any) => {
-      console.error('Detalle del error 400:', err);
-      alert(err.message || 'Error al guardar la guardia');
+      console.error("Detalle del error 400:", err);
+      alert(err.message || "Error al guardar la guardia");
     },
   });
 
@@ -98,7 +147,7 @@ export const GuardiasPage: React.FC = () => {
       const detalle = await apiFetch<DetalleGuardiaDto>(`/api/guardias/${id}`);
       setGuardiaDetalle(detalle);
     } catch (err: any) {
-      alert(err.message || 'No se pudo obtener el detalle de la guardia');
+      alert(err.message || "No se pudo obtener el detalle de la guardia");
     }
   };
 
@@ -121,7 +170,7 @@ export const GuardiasPage: React.FC = () => {
       (g) =>
         g.titulo.toLowerCase().includes(query) ||
         g.ubicacion.toLowerCase().includes(query) ||
-        (g.usuarioAsignado && g.usuarioAsignado.toLowerCase().includes(query))
+        (g.usuarioAsignado && g.usuarioAsignado.toLowerCase().includes(query)),
     );
   }, [guardias, busqueda]);
 
@@ -136,12 +185,17 @@ export const GuardiasPage: React.FC = () => {
 
     const celdas = [];
     for (let i = diaInicio - 1; i >= 0; i--) {
-      celdas.push({ dia: totalDiasMesAnterior - i, mesOffset: -1, actual: false });
+      celdas.push({
+        dia: totalDiasMesAnterior - i,
+        mesOffset: -1,
+        actual: false,
+      });
     }
     for (let i = 1; i <= totalDiasMes; i++) {
       celdas.push({ dia: i, mesOffset: 0, actual: true });
     }
-    const restantes = 35 - celdas.length > 0 ? 35 - celdas.length : 42 - celdas.length;
+    const restantes =
+      35 - celdas.length > 0 ? 35 - celdas.length : 42 - celdas.length;
     for (let i = 1; i <= restantes; i++) {
       celdas.push({ dia: i, mesOffset: 1, actual: false });
     }
@@ -149,7 +203,9 @@ export const GuardiasPage: React.FC = () => {
   };
 
   const cambiarMes = (offset: number) => {
-    setMesActual(new Date(mesActual.getFullYear(), mesActual.getMonth() + offset, 1));
+    setMesActual(
+      new Date(mesActual.getFullYear(), mesActual.getMonth() + offset, 1),
+    );
   };
 
   return (
@@ -166,7 +222,12 @@ export const GuardiasPage: React.FC = () => {
           <div className="ga-topbar-actions">
             <div className="ga-search">
               <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                />
               </svg>
               <input
                 type="text"
@@ -176,14 +237,23 @@ export const GuardiasPage: React.FC = () => {
               />
             </div>
 
-            <button type="button" className="ga-icon-btn" aria-label="Notificaciones">
+            <button
+              type="button"
+              className="ga-icon-btn"
+              aria-label="Notificaciones"
+            >
               <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+                />
               </svg>
               <span className="ga-badge-dot">2</span>
             </button>
 
-            {tienePermiso('actividades.crear') && (
+            {tienePermiso("actividades.crear") && (
               <button
                 type="button"
                 className="ga-btn-primary"
@@ -196,7 +266,7 @@ export const GuardiasPage: React.FC = () => {
         </header>
 
         {/* Vista: Calendario y Dashboard */}
-        {vistaActiva === 'calendario' ? (
+        {vistaActiva === "calendario" ? (
           <div className="ga-dashboard-content">
             {/* Columna Izquierda: Calendario & KPIs */}
             <div className="ga-col-left">
@@ -205,15 +275,29 @@ export const GuardiasPage: React.FC = () => {
                   <h2>Calendario</h2>
                   <div className="ga-calendar-controls">
                     <div className="ga-btn-group">
-                      <button type="button" onClick={() => cambiarMes(-1)}>&lt;</button>
-                      <button type="button" onClick={() => setMesActual(new Date())}>Hoy</button>
-                      <button type="button" onClick={() => cambiarMes(1)}>&gt;</button>
+                      <button type="button" onClick={() => cambiarMes(-1)}>
+                        &lt;
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMesActual(new Date())}
+                      >
+                        Hoy
+                      </button>
+                      <button type="button" onClick={() => cambiarMes(1)}>
+                        &gt;
+                      </button>
                     </div>
                     <span className="ga-current-month">
-                      {mesActual.toLocaleString('es-ES', { month: 'long', year: 'numeric' })}
+                      {mesActual.toLocaleString("es-ES", {
+                        month: "long",
+                        year: "numeric",
+                      })}
                     </span>
                     <div className="ga-view-toggles">
-                      <button type="button" className="active">Mes</button>
+                      <button type="button" className="active">
+                        Mes
+                      </button>
                       <button type="button">Semana</button>
                       <button type="button">Día</button>
                     </div>
@@ -232,8 +316,10 @@ export const GuardiasPage: React.FC = () => {
 
                 <div className="ga-calendar-grid">
                   {generarDiasCalendario().map((item, idx) => {
-                    const diaDateStr = `${mesActual.getFullYear()}-${String(mesActual.getMonth() + 1).padStart(2, '0')}-${String(item.dia).padStart(2, '0')}`;
-                    const tieneGuardia = guardias.some((g) => g.fecha === diaDateStr);
+                    const diaDateStr = `${mesActual.getFullYear()}-${String(mesActual.getMonth() + 1).padStart(2, "0")}-${String(item.dia).padStart(2, "0")}`;
+                    const tieneGuardia = guardias.some(
+                      (g) => g.fecha === diaDateStr,
+                    );
                     const esHoy =
                       item.actual &&
                       item.dia === fechaSeleccionada.getDate() &&
@@ -242,15 +328,23 @@ export const GuardiasPage: React.FC = () => {
                     return (
                       <div
                         key={idx}
-                        className={`ga-calendar-cell ${!item.actual ? 'ga-cell-muted' : ''} ${esHoy ? 'ga-cell-active' : ''}`}
+                        className={`ga-calendar-cell ${!item.actual ? "ga-cell-muted" : ""} ${esHoy ? "ga-cell-active" : ""}`}
                         onClick={() => {
                           if (item.actual) {
-                            setFechaSeleccionada(new Date(mesActual.getFullYear(), mesActual.getMonth(), item.dia));
+                            setFechaSeleccionada(
+                              new Date(
+                                mesActual.getFullYear(),
+                                mesActual.getMonth(),
+                                item.dia,
+                              ),
+                            );
                           }
                         }}
                       >
                         <span>{item.dia}</span>
-                        {tieneGuardia && <span className="ga-event-indicator" />}
+                        {tieneGuardia && (
+                          <span className="ga-event-indicator" />
+                        )}
                       </div>
                     );
                   })}
@@ -265,7 +359,9 @@ export const GuardiasPage: React.FC = () => {
                     <div className="ga-kpi-icon ga-kpi-blue">📅</div>
                   </div>
                   <div className="ga-kpi-value">{guardias.length}</div>
-                  <div className="ga-kpi-trend ga-trend-up">↑ 12% vs. mes anterior</div>
+                  <div className="ga-kpi-trend ga-trend-up">
+                    ↑ 12% vs. mes anterior
+                  </div>
                 </div>
 
                 <div className="ga-kpi-card">
@@ -274,9 +370,11 @@ export const GuardiasPage: React.FC = () => {
                     <div className="ga-kpi-icon ga-kpi-purple">🛡️</div>
                   </div>
                   <div className="ga-kpi-value">
-                    {guardias.filter((g) => g.estado === 'Activa').length}
+                    {guardias.filter((g) => g.estado === "Activa").length}
                   </div>
-                  <div className="ga-kpi-trend ga-trend-up">↑ 8% vs. mes anterior</div>
+                  <div className="ga-kpi-trend ga-trend-up">
+                    ↑ 8% vs. mes anterior
+                  </div>
                 </div>
 
                 <div className="ga-kpi-card">
@@ -285,9 +383,15 @@ export const GuardiasPage: React.FC = () => {
                     <div className="ga-kpi-icon ga-kpi-teal">✓</div>
                   </div>
                   <div className="ga-kpi-value">
-                    {guardias.filter((g) => g.estado === 'Pendiente' || !g.idCorte).length}
+                    {
+                      guardias.filter(
+                        (g) => g.estado === "Pendiente" || !g.idCorte,
+                      ).length
+                    }
                   </div>
-                  <div className="ga-kpi-trend ga-trend-down">↓ 15% vs. mes anterior</div>
+                  <div className="ga-kpi-trend ga-trend-down">
+                    ↓ 15% vs. mes anterior
+                  </div>
                 </div>
 
                 <div className="ga-kpi-card">
@@ -296,7 +400,9 @@ export const GuardiasPage: React.FC = () => {
                     <div className="ga-kpi-icon ga-kpi-purple">⏰</div>
                   </div>
                   <div className="ga-kpi-value">96h</div>
-                  <div className="ga-kpi-trend ga-trend-up">↑ 8% vs. mes anterior</div>
+                  <div className="ga-kpi-trend ga-trend-up">
+                    ↑ 8% vs. mes anterior
+                  </div>
                 </div>
               </div>
             </div>
@@ -308,11 +414,11 @@ export const GuardiasPage: React.FC = () => {
                   <div>
                     <h2>Guardias de hoy</h2>
                     <span className="ga-date-sub">
-                      {fechaSeleccionada.toLocaleDateString('es-ES', {
-                        weekday: 'long',
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
+                      {fechaSeleccionada.toLocaleDateString("es-ES", {
+                        weekday: "long",
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
                       })}
                     </span>
                   </div>
@@ -330,16 +436,20 @@ export const GuardiasPage: React.FC = () => {
                         className={`ga-appointment-item ga-border-${g.estado}`}
                         onClick={() => handleVerDetalle(g.id)}
                       >
-                        <div className="ga-app-time">{g.horaInicio || '08:00'}</div>
+                        <div className="ga-app-time">
+                          {g.horaInicio || "08:00"}
+                        </div>
                         <div className="ga-app-content">
                           <div className="ga-app-title">{g.titulo}</div>
                           <div className="ga-app-location">{g.ubicacion}</div>
                           <span className={`ga-app-pill ga-pill-${g.estado}`}>
-                            {g.usuarioAsignado || 'Sin asignar'}
+                            {g.usuarioAsignado || "Sin asignar"}
                           </span>
                         </div>
                         <div className="ga-app-avatar">
-                          {g.usuarioAsignado ? g.usuarioAsignado.charAt(0) : 'A'}
+                          {g.usuarioAsignado
+                            ? g.usuarioAsignado.charAt(0)
+                            : "A"}
                         </div>
                       </div>
                     ))
@@ -349,7 +459,7 @@ export const GuardiasPage: React.FC = () => {
                 <button
                   type="button"
                   className="ga-see-all-link"
-                  onClick={() => setVistaActiva('todas')}
+                  onClick={() => setVistaActiva("todas")}
                 >
                   Ver todas las guardias &gt;
                 </button>
@@ -394,19 +504,25 @@ export const GuardiasPage: React.FC = () => {
           <div className="ga-card ga-full-list-card">
             <div className="ga-card-header">
               <h2>
-                {vistaActiva === 'mis-guardias'
-                  ? 'Mis Guardias Asignadas'
-                  : 'Listado General de Guardias'}
+                {vistaActiva === "mis-guardias"
+                  ? "Mis Guardias Asignadas"
+                  : "Listado General de Guardias"}
               </h2>
-              <span className="ga-date-sub">{guardiasFiltradas.length} registros cargados</span>
+              <span className="ga-date-sub">
+                {guardiasFiltradas.length} registros cargados
+              </span>
             </div>
 
             {cargando ? (
               <p className="ga-loading-text">Cargando datos desde la API...</p>
             ) : error ? (
-              <p className="ga-error-text">No se pudieron cargar las guardias.</p>
+              <p className="ga-error-text">
+                No se pudieron cargar las guardias.
+              </p>
             ) : guardiasFiltradas.length === 0 ? (
-              <div className="ga-empty-state">No se encontraron guardias registradas.</div>
+              <div className="ga-empty-state">
+                No se encontraron guardias registradas.
+              </div>
             ) : (
               <div className="ga-table-wrapper">
                 <table className="ga-table">
@@ -430,11 +546,13 @@ export const GuardiasPage: React.FC = () => {
                         <td>{g.ubicacion}</td>
                         <td>{g.fecha}</td>
                         <td>
-                          {g.horaInicio || '08:00'} - {g.horaFin || '16:00'}
+                          {g.horaInicio || "08:00"} - {g.horaFin || "16:00"}
                         </td>
-                        <td>{g.usuarioAsignado || 'Sin asignar'}</td>
+                        <td>{g.usuarioAsignado || "Sin asignar"}</td>
                         <td>
-                          <span className={`ga-app-pill ga-pill-${g.estado}`}>{g.estado}</span>
+                          <span className={`ga-app-pill ga-pill-${g.estado}`}>
+                            {g.estado}
+                          </span>
                         </td>
                         <td>
                           <button
@@ -476,7 +594,9 @@ export const GuardiasPage: React.FC = () => {
                   required
                   placeholder="Ej. Guardia Nocturna Almacén"
                   value={nuevoForm.titulo}
-                  onChange={(e) => setNuevoForm({ ...nuevoForm, titulo: e.target.value })}
+                  onChange={(e) =>
+                    setNuevoForm({ ...nuevoForm, titulo: e.target.value })
+                  }
                 />
               </div>
 
@@ -486,7 +606,9 @@ export const GuardiasPage: React.FC = () => {
                   required
                   placeholder="Ej. Torre Central A - Planta Baja"
                   value={nuevoForm.ubicacion}
-                  onChange={(e) => setNuevoForm({ ...nuevoForm, ubicacion: e.target.value })}
+                  onChange={(e) =>
+                    setNuevoForm({ ...nuevoForm, ubicacion: e.target.value })
+                  }
                 />
               </div>
 
@@ -497,7 +619,9 @@ export const GuardiasPage: React.FC = () => {
                     type="date"
                     required
                     value={nuevoForm.fecha}
-                    onChange={(e) => setNuevoForm({ ...nuevoForm, fecha: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoForm({ ...nuevoForm, fecha: e.target.value })
+                    }
                   />
                 </div>
                 <div className="ga-form-field">
@@ -505,7 +629,9 @@ export const GuardiasPage: React.FC = () => {
                   <input
                     type="time"
                     value={nuevoForm.horaInicio}
-                    onChange={(e) => setNuevoForm({ ...nuevoForm, horaInicio: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoForm({ ...nuevoForm, horaInicio: e.target.value })
+                    }
                   />
                 </div>
               </div>
@@ -516,13 +642,23 @@ export const GuardiasPage: React.FC = () => {
                   <input
                     type="time"
                     value={nuevoForm.horaFin}
-                    onChange={(e) => setNuevoForm({ ...nuevoForm, horaFin: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoForm({ ...nuevoForm, horaFin: e.target.value })
+                    }
                   />
                 </div>
-                <div className='ga-form-field'>
+                <div className="ga-form-field">
                   <label>Colaborador asignado: </label>
-                  <select value={nuevoForm.usuarioId} onChange={(e)=>setNuevoForm({...nuevoForm, usuarioId: Number(e.target.value)})}>
-                    {directorio.map((u)=> (
+                  <select
+                    value={nuevoForm.usuarioId}
+                    onChange={(e) =>
+                      setNuevoForm({
+                        ...nuevoForm,
+                        usuarioId: Number(e.target.value),
+                      })
+                    }
+                  >
+                    {directorio.map((u) => (
                       <option key={u.id} value={u.id}>
                         {u.nombreCompleto}
                       </option>
@@ -536,7 +672,12 @@ export const GuardiasPage: React.FC = () => {
                 <input
                   placeholder="Instrucciones o detalles adicionales"
                   value={nuevoForm.observaciones}
-                  onChange={(e) => setNuevoForm({ ...nuevoForm, observaciones: e.target.value })}
+                  onChange={(e) =>
+                    setNuevoForm({
+                      ...nuevoForm,
+                      observaciones: e.target.value,
+                    })
+                  }
                 />
               </div>
 
@@ -553,7 +694,9 @@ export const GuardiasPage: React.FC = () => {
                   className="ga-btn-submit"
                   disabled={crearGuardiaMutation.isPending}
                 >
-                  {crearGuardiaMutation.isPending ? 'Guardando...' : 'Guardar Guardia'}
+                  {crearGuardiaMutation.isPending
+                    ? "Guardando..."
+                    : "Guardar Guardia"}
                 </button>
               </div>
             </form>
@@ -563,68 +706,102 @@ export const GuardiasPage: React.FC = () => {
 
       {/* Modal Detalle de Guardia (GET /api/guardias/{id}) */}
       {guardiaDetalle && (
-        <div className="ga-modal-overlay">
-          <div className="ga-modal-card">
-            <div className="ga-modal-header">
-              <h3>Detalle de Guardia #{guardiaDetalle.id}</h3>
-              <button
-                type="button"
-                className="ga-close-btn"
-                onClick={() => setGuardiaDetalle(null)}
-              >
-                ✕
-              </button>
-            </div>
-            <div className="ga-modal-body">
-              <div className="ga-detail-item">
-                <span className="ga-detail-label">Título:</span>
-                <span className="ga-detail-value">{guardiaDetalle.titulo}</span>
-              </div>
-              <div className="ga-detail-item">
-                <span className="ga-detail-label">Ubicación:</span>
-                <span className="ga-detail-value">{guardiaDetalle.ubicacion}</span>
-              </div>
-              <div className="ga-detail-item">
-                <span className="ga-detail-label">Fecha:</span>
-                <span className="ga-detail-value">{guardiaDetalle.fecha}</span>
-              </div>
-              <div className="ga-detail-item">
-                <span className="ga-detail-label">Horario:</span>
-                <span className="ga-detail-value">
-                  {guardiaDetalle.horaInicio || '08:00'} - {guardiaDetalle.horaFin || '16:00'}
-                </span>
-              </div>
-              <div className="ga-detail-item">
-                <span className="ga-detail-label">Personal Asignado:</span>
-                <span className="ga-detail-value">
-                  {guardiaDetalle.usuarioAsignado || 'Sin asignar'}
-                </span>
-              </div>
-              <div className="ga-detail-item">
-                <span className="ga-detail-label">Estado:</span>
-                <span className={`ga-app-pill ga-pill-${guardiaDetalle.estado}`}>
-                  {guardiaDetalle.estado}
-                </span>
-              </div>
-              {guardiaDetalle.observaciones && (
-                <div className="ga-detail-item">
-                  <span className="ga-detail-label">Observaciones:</span>
-                  <span className="ga-detail-value">{guardiaDetalle.observaciones}</span>
-                </div>
-              )}
-            </div>
-            <div className="ga-modal-footer">
-              <button
-                type="button"
-                className="ga-btn-submit"
-                onClick={() => setGuardiaDetalle(null)}
-              >
-                Cerrar
-              </button>
-            </div>
+  <div className="ga-modal-overlay">
+    <div className="ga-modal-card ga-modal-card-lg">
+      <div className="ga-modal-header">
+        <div>
+          <h3>Detalle de Guardia #{guardiaDetalle.id}</h3>
+          <span className="ga-date-sub">{guardiaDetalle.titulo} — {guardiaDetalle.ubicacion}</span>
+        </div>
+        <button type="button" className="ga-close-btn" onClick={() => setGuardiaDetalle(null)}>✕</button>
+      </div>
+
+      <div className="ga-modal-body">
+        {/* Info General del Turno */}
+        <div className="ga-detail-grid">
+          <div className="ga-detail-item">
+            <span className="ga-detail-label">Fecha:</span>
+            <span className="ga-detail-value">{guardiaDetalle.fecha}</span>
+          </div>
+          <div className="ga-detail-item">
+            <span className="ga-detail-label">Horario:</span>
+            <span className="ga-detail-value">{guardiaDetalle.horaInicio} - {guardiaDetalle.horaFin}</span>
+          </div>
+          <div className="ga-detail-item">
+            <span className="ga-detail-label">Responsable:</span>
+            <span className="ga-detail-value">{guardiaDetalle.usuarioAsignado || 'Sin asignar'}</span>
+          </div>
+          <div className="ga-detail-item">
+            <span className="ga-detail-label">Estado:</span>
+            <span className={`ga-app-pill ga-pill-${guardiaDetalle.estado}`}>{guardiaDetalle.estado}</span>
           </div>
         </div>
-      )}
+
+        {/* Sección: Bitácora de Actividades en esta Guardia */}
+        <div className="ga-activities-section">
+          <div className="ga-activities-header">
+            <h4>📋 Actividades Realizadas en este Turno ({guardiaDetalle.actividades?.length || 0})</h4>
+          </div>
+
+          {/* Formulario rápido para añadir actividad */}
+          <div className="ga-add-activity-row">
+            <input
+              type="text"
+              placeholder="Registrar nueva actividad o incidencia en este turno..."
+              value={nuevaActividadTexto}
+              onChange={(e) => setNuevaActividadTexto(e.target.value)}
+              className="ga-input-activity"
+            />
+            <button
+              type="button"
+              className="ga-btn-add-activity"
+              disabled={!nuevaActividadTexto.trim() || agregarActividadMutation.isPending}
+              onClick={() =>
+                agregarActividadMutation.mutate({
+                  guardiaId: guardiaDetalle.id,
+                  titulo: nuevaActividadTexto.trim(),
+                })
+              }
+            >
+              {agregarActividadMutation.isPending ? 'Guardando...' : '+ Registrar'}
+            </button>
+          </div>
+
+          {/* Lista de actividades vinculadas */}
+          <div className="ga-activities-list">
+            {(!guardiaDetalle.actividades || guardiaDetalle.actividades.length === 0) ? (
+              <p className="ga-empty-activities">
+                No hay actividades registradas en esta guardia todavía.
+              </p>
+            ) : (
+              guardiaDetalle.actividades.map((act) => (
+                <div key={act.id} className="ga-activity-item">
+                  <div className={`ga-activity-check ${act.completada ? 'completed' : ''}`}>
+                    {act.completada ? '✓' : '○'}
+                  </div>
+                  <div className="ga-activity-info">
+                    <span className="ga-activity-title">{act.titulo}</span>
+                    <span className="ga-activity-meta">Registrado a las {act.horaRegistro}</span>
+                  </div>
+                  {act.categoria && (
+                    <span className="ga-activity-tag">{act.categoria}</span>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="ga-modal-footer">
+        <button type="button" className="ga-btn-submit" onClick={() => setGuardiaDetalle(null)}>
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
     </div>
   );
 };

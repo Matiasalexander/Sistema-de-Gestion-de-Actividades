@@ -201,7 +201,9 @@ public record GuardarActividadDto(
     bool EsRecurrente,
     string? PatronRecurrencia,
     IReadOnlyList<int> ResponsablesIds,
-    int? ResponsablePrincipalId);
+    int? ResponsablePrincipalId,
+    int? GuardiaId
+    );
 
 public record CambiarEstadoActividadDto(
     [Required] int NuevoEstadoActividadId,
