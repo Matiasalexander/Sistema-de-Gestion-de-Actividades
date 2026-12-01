@@ -201,11 +201,67 @@ public class GuardiasController(
                 "Guardia no encontrada.",
                 "NO_ENCONTRADO",
                 404);
+        // ======================================================
+        // ACTIVIDADES GENERALES VINCULADAS A LA GUARDIA
+        // ======================================================
 
-        return Ok(
-            MapearGuardiaDto(
-                guardia,
-                incluirActividades: true));
+        var actividadesGenerales = await db.Actividades
+            .AsNoTracking()
+            .Where(a => a.GuardiaId == id)
+            .Select(a => new
+            {
+                a.Id,
+                a.Codigo,
+                a.Titulo,
+                a.Descripcion,
+                a.FechaInicio,
+                a.FechaVencimiento,
+                Estado = a.EstadoActividad != null
+                    ? a.EstadoActividad.Nombre
+                    : "Sin estado",
+                Prioridad = a.Prioridad != null
+                    ? a.Prioridad.Nombre
+                    : "Sin prioridad",
+                a.PorcentajeAvance,
+                a.EsDeGuardia,
+                a.TipoJornada
+            })
+            .ToListAsync(ct);
+
+        // ======================================================
+        // CONVERTIR AL DTO DE ACTIVIDAD GENERAL
+        // ======================================================
+
+        var actividadesDto = actividadesGenerales
+            .Select(a => new ActividadGeneralGuardiaDto(
+                Id: a.Id,
+                Codigo: a.Codigo,
+                Titulo: a.Titulo,
+                Descripcion: a.Descripcion,
+                FechaInicio: a.FechaInicio,
+                FechaVencimiento: a.FechaVencimiento,
+                EstadoActividad: a.Estado,
+                Prioridad: a.Prioridad,
+                PorcentajeAvance: a.PorcentajeAvance,
+                EsDeGuardia: a.EsDeGuardia,
+                TipoJornada: a.TipoJornada.ToString()
+            ))
+            .ToList();
+
+        // ======================================================
+        // DEVOLVER DETALLE COMPLETO
+        // ======================================================
+
+        var dto = MapearGuardiaDto(
+            guardia,
+            incluirActividades: true);
+
+        return Ok(dto with
+        {
+            ActividadesGenerales = actividadesDto
+        });
+
+
     }
 
     // ======================================================

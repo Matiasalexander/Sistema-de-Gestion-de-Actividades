@@ -9,6 +9,8 @@ namespace SistemaGestionGA.Application.DTOs;
 // DTO DE CONSULTA DE GUARDIA
 // =======================================================
 
+
+
 public record GuardiaDto(
     int Id,
     string Folio,
@@ -30,7 +32,8 @@ public record GuardiaDto(
     decimal MontoPago,
     int TotalActividades,
     DateTime FechaCreacionUtc,
-    IReadOnlyList<GuardiaActividadDto>? Actividades = null
+    IReadOnlyList<GuardiaActividadDto>? Actividades = null,
+IReadOnlyList<ActividadGeneralGuardiaDto>? ActividadesGenerales = null
 );
 
 // =======================================================
@@ -77,6 +80,20 @@ public record GuardiaActividadDto(
     bool RequiereSeguimientoLunes,
     string? DetalleSeguimiento,
     DateTime FechaCreacionUtc
+);
+//DTO PARA ACTIVIDADES GENERALES
+public record ActividadGeneralGuardiaDto(
+    int Id,
+    string Codigo,
+    string Titulo,
+    string? Descripcion,
+    DateOnly? FechaInicio,
+    DateOnly? FechaVencimiento,
+    string? EstadoActividad,
+    string? Prioridad,
+    decimal PorcentajeAvance,
+    bool EsDeGuardia,
+    string TipoJornada
 );
 
 // =======================================================

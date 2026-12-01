@@ -26,9 +26,13 @@ export interface CreateGuardiaDto {
 export interface DetalleGuardiaDto extends GuardiaDto {
   fechaCreacion?: string;
   creadoPor?: string;
-  actividades: ActividadGuardiaDto[];
-}
 
+  // Bitácora tradicional
+  actividades: ActividadGuardiaDto[];
+
+  // Actividades generales vinculadas por GuardiaId
+  actividadesGenerales?: ActividadGeneralGuardiaDto[];
+}
 export interface MetricasGuardias {
   totalMes: number;
   activas: number;
@@ -43,4 +47,18 @@ export interface ActividadGuardiaDto {
     horaRegistro: string;
     completada: boolean;
     categoria?: string;
+}
+//INTERFAZ DE ACTIVIDADES GENERALES
+export interface ActividadGeneralGuardiaDto {
+  id: number;
+  codigo: string;
+  titulo: string;
+  descripcion?: string | null;
+  fechaInicio?: string | null;
+  fechaVencimiento?: string | null;
+  estadoActividad: string;
+  prioridad: string;
+  porcentajeAvance: number;
+  esDeGuardia: boolean;
+  tipoJornada: string;
 }

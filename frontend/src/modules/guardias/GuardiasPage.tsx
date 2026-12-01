@@ -738,59 +738,70 @@ export const GuardiasPage: React.FC = () => {
         </div>
 
         {/* Sección: Bitácora de Actividades en esta Guardia */}
-        <div className="ga-activities-section">
-          <div className="ga-activities-header">
-            <h4>📋 Actividades Realizadas en este Turno ({guardiaDetalle.actividades?.length || 0})</h4>
+        {/* ================================================== */}
+{/* ACTIVIDADES GENERALES VINCULADAS A LA GUARDIA      */}
+{/* ================================================== */}
+
+<div className="ga-activities-section">
+  <div className="ga-activities-header">
+    <h4>
+      🛠️ Actividades generales vinculadas (
+      {guardiaDetalle.actividadesGenerales?.length || 0}
+      )
+    </h4>
+  </div>
+
+  <div className="ga-activities-list">
+    {!guardiaDetalle.actividadesGenerales ||
+    guardiaDetalle.actividadesGenerales.length === 0 ? (
+      <p className="ga-empty-activities">
+        No hay actividades generales vinculadas a esta guardia.
+      </p>
+    ) : (
+      guardiaDetalle.actividadesGenerales.map((act) => (
+        <div key={act.id} className="ga-activity-item">
+          <div
+            className={`ga-activity-check ${
+              act.porcentajeAvance === 100 ? "completed" : ""
+            }`}
+          >
+            {act.porcentajeAvance === 100 ? "✓" : "○"}
           </div>
 
-          {/* Formulario rápido para añadir actividad */}
-          <div className="ga-add-activity-row">
-            <input
-              type="text"
-              placeholder="Registrar nueva actividad o incidencia en este turno..."
-              value={nuevaActividadTexto}
-              onChange={(e) => setNuevaActividadTexto(e.target.value)}
-              className="ga-input-activity"
-            />
-            <button
-              type="button"
-              className="ga-btn-add-activity"
-              disabled={!nuevaActividadTexto.trim() || agregarActividadMutation.isPending}
-              onClick={() =>
-                agregarActividadMutation.mutate({
-                  guardiaId: guardiaDetalle.id,
-                  titulo: nuevaActividadTexto.trim(),
-                })
-              }
-            >
-              {agregarActividadMutation.isPending ? 'Guardando...' : '+ Registrar'}
-            </button>
-          </div>
+          <div className="ga-activity-info">
+            <span className="ga-activity-title">
+              {act.codigo} — {act.titulo}
+            </span>
 
-          {/* Lista de actividades vinculadas */}
-          <div className="ga-activities-list">
-            {(!guardiaDetalle.actividades || guardiaDetalle.actividades.length === 0) ? (
-              <p className="ga-empty-activities">
-                No hay actividades registradas en esta guardia todavía.
-              </p>
-            ) : (
-              guardiaDetalle.actividades.map((act) => (
-                <div key={act.id} className="ga-activity-item">
-                  <div className={`ga-activity-check ${act.completada ? 'completed' : ''}`}>
-                    {act.completada ? '✓' : '○'}
-                  </div>
-                  <div className="ga-activity-info">
-                    <span className="ga-activity-title">{act.titulo}</span>
-                    <span className="ga-activity-meta">Registrado a las {act.horaRegistro}</span>
-                  </div>
-                  {act.categoria && (
-                    <span className="ga-activity-tag">{act.categoria}</span>
-                  )}
-                </div>
-              ))
+            {act.descripcion && (
+              <span className="ga-activity-meta">
+                {act.descripcion}
+              </span>
+            )}
+
+            <span className="ga-activity-meta">
+              Estado: {act.estadoActividad} | Prioridad: {act.prioridad}
+            </span>
+
+            <span className="ga-activity-meta">
+              Avance: {act.porcentajeAvance}%
+            </span>
+
+            <span className="ga-activity-meta">
+              Jornada: {act.tipoJornada}
+            </span>
+
+            {act.fechaVencimiento && (
+              <span className="ga-activity-meta">
+                Vencimiento: {act.fechaVencimiento}
+              </span>
             )}
           </div>
         </div>
+      ))
+    )}
+  </div>
+</div>
       </div>
 
       <div className="ga-modal-footer">
