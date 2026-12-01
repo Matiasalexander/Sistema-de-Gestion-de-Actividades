@@ -8,6 +8,8 @@ export interface GuardiaDto {
     horaFin?:string;
     idUsuario?:number | string;
     usuarioAsignado?:string;
+        usuarioNombre?:string;
+    usuarioEmail?:string;
     estado: EstadoGuardia;
     observaciones?:string;
     montoEstimado?:number;
@@ -20,6 +22,7 @@ export interface CreateGuardiaDto {
     horaInicio?: string;
     horaFin?: string;
     usuarioId: number;
+
     unidadId: number;
     observaciones?: string;
     //guardias en día festivo

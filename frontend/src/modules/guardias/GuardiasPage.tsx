@@ -480,7 +480,7 @@ export const GuardiasPage: React.FC = () => {
                           <div className="ga-app-title">{g.titulo}</div>
                           <div className="ga-app-location">{g.ubicacion}</div>
                           <span className={`ga-app-pill ga-pill-${g.estado}`}>
-                            {g.usuarioAsignado || "Sin asignar"}
+                           {g.usuarioNombre || g.usuarioAsignado || "Sin asignar"}
                           </span>
                         </div>
                         <div className="ga-app-avatar">
@@ -585,7 +585,7 @@ export const GuardiasPage: React.FC = () => {
                         <td>
                           {g.horaInicio || "08:00"} - {g.horaFin || "16:00"}
                         </td>
-                        <td>{g.usuarioAsignado || "Sin asignar"}</td>
+                       <td>{g.usuarioNombre || g.usuarioAsignado || "Sin asignar"}</td>
                         <td>
                           <span className={`ga-app-pill ga-pill-${g.estado}`}>
                             {g.estado}
@@ -821,9 +821,13 @@ export const GuardiasPage: React.FC = () => {
             <span className="ga-detail-value">{guardiaDetalle.horaInicio} - {guardiaDetalle.horaFin}</span>
           </div>
           <div className="ga-detail-item">
-            <span className="ga-detail-label">Responsable:</span>
-            <span className="ga-detail-value">{guardiaDetalle.usuarioAsignado || 'Sin asignar'}</span>
-          </div>
+  <span className="ga-detail-label">Responsable:</span>
+  <span className="ga-detail-value">
+    {guardiaDetalle.usuarioNombre ||
+      guardiaDetalle.usuarioAsignado ||
+      "Sin asignar"}
+  </span>
+</div>
           <div className="ga-detail-item">
             <span className="ga-detail-label">Estado:</span>
             <span className={`ga-app-pill ga-pill-${guardiaDetalle.estado}`}>{guardiaDetalle.estado}</span>
