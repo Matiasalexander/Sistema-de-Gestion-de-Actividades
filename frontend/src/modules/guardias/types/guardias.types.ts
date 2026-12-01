@@ -22,6 +22,12 @@ export interface CreateGuardiaDto {
     usuarioId: number;
     unidadId: number;
     observaciones?: string;
+    //guardias en día festivo
+   esDiaFestivo: boolean;
+motivoDiaFestivo?: string | null;
+    // Guardia adicional que recibirá detalle Guardia
+    esGuardiaAdicional?: boolean;
+    motivoGuardiaAdicional?: string | null;
 }
 export interface DetalleGuardiaDto extends GuardiaDto {
   fechaCreacion?: string;

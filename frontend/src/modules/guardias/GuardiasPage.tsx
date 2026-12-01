@@ -77,6 +77,8 @@ export const GuardiasPage: React.FC = () => {
     horaFin: string;
     usuarioId: number;
     observaciones: string;
+    esDiaFestivo: boolean;
+    motivoDiaFestivo: string;
   }>({
     titulo: "",
     ubicacion: "",
@@ -85,7 +87,16 @@ export const GuardiasPage: React.FC = () => {
     horaFin: "16:00",
     usuarioId: directorio[0]?.id || 1,
     observaciones: "",
+    esDiaFestivo: false,
+    motivoDiaFestivo: "",
   });
+
+  const esDiaLaboral = useMemo(()=>{
+    if(!nuevoForm.fecha) return false;
+    const fecha = new Date(`${nuevoForm.fecha}T00:00:00`);
+    const diaSemana = fecha.getDay();
+    return diaSemana !== 0 && diaSemana !== 6;
+  }, [nuevoForm.fecha]);
 
   // Query React Query con apiFetch (gestiona automáticamente el token JWT)
   const {
@@ -106,16 +117,22 @@ export const GuardiasPage: React.FC = () => {
   // Mutación para creación de guardia (POST /api/guardias)
   const crearGuardiaMutation = useMutation({
     mutationFn: (form: typeof nuevoForm) => {
-      const payload: CreateGuardiaDto = {
-        titulo: form.titulo,
-        ubicacion: form.ubicacion,
-        fecha: form.fecha,
-        horaInicio: `${form.horaInicio}:00`, // Formato TimeSpan HH:mm:ss
-        horaFin: `${form.horaFin}:00`,
-        usuarioId: Number(form.usuarioId),
-        unidadId: Number(unidadActivaId || 1),
-        observaciones: form.observaciones,
-      };
+     const payload: CreateGuardiaDto = {
+  titulo: form.titulo,
+  ubicacion: form.ubicacion,
+  fecha: form.fecha,
+  horaInicio: `${form.horaInicio}:00`,
+  horaFin: `${form.horaFin}:00`,
+  usuarioId: Number(form.usuarioId),
+  unidadId: Number(unidadActivaId || 1),
+  observaciones: form.observaciones,
+
+  // Datos de día festivo
+  esDiaFestivo: form.esDiaFestivo,
+  motivoDiaFestivo: form.esDiaFestivo
+    ? form.motivoDiaFestivo.trim()
+    : null,
+};
 
       return apiFetch<GuardiaDto>("/api/guardias", {
         method: "POST",
@@ -133,6 +150,8 @@ export const GuardiasPage: React.FC = () => {
         horaFin: "16:00",
         usuarioId: directorio[0]?.id || 1,
         observaciones: "",
+        esDiaFestivo: false,
+        motivoDiaFestivo: ""
       });
     },
     onError: (err: any) => {
@@ -151,10 +170,28 @@ export const GuardiasPage: React.FC = () => {
     }
   };
 
-  const handleSubmitCrear = (e: React.FormEvent) => {
-    e.preventDefault();
-    crearGuardiaMutation.mutate(nuevoForm);
-  };
+ const handleSubmitCrear = (e: React.FormEvent) => {
+  e.preventDefault();
+
+  // Regla de negocio: lunes a viernes requieren día festivo
+  if (esDiaLaboral && !nuevoForm.esDiaFestivo) {
+    alert(
+      "Las guardias de lunes a viernes requieren marcar Día festivo.",
+    );
+    return;
+  }
+
+  // Todo día festivo requiere una justificación
+  if (
+    nuevoForm.esDiaFestivo &&
+    !nuevoForm.motivoDiaFestivo.trim()
+  ) {
+    alert("Debes proporcionar el motivo del día festivo.");
+    return;
+  }
+
+  crearGuardiaMutation.mutate(nuevoForm);
+};
 
   // Filtrado de guardias para el día seleccionado en el calendario
   const guardiasDelDia = useMemo(() => {
@@ -636,6 +673,62 @@ export const GuardiasPage: React.FC = () => {
                 </div>
               </div>
 
+             {/* Configuración de día festivo */}
+<div className="ga-form-field">
+  <label
+    style={{
+      display: "flex",
+      alignItems: "center",
+      gap: "10px",
+      cursor: "pointer",
+    }}
+  >
+    <input
+      type="checkbox"
+      checked={nuevoForm.esDiaFestivo}
+      onChange={(e) =>
+        setNuevoForm({
+          ...nuevoForm,
+          esDiaFestivo: e.target.checked,
+          motivoDiaFestivo: e.target.checked
+            ? nuevoForm.motivoDiaFestivo
+            : "",
+        })
+      }
+    />
+
+    <span>¿La guardia corresponde a un día festivo?</span>
+  </label>
+
+  {esDiaLaboral && !nuevoForm.esDiaFestivo && (
+    <small style={{ color: "#dc2626" }}>
+      Las guardias de lunes a viernes requieren marcarse como día festivo.
+    </small>
+  )}
+
+  {nuevoForm.esDiaFestivo && (
+    <div className="ga-form-field">
+      <label>Motivo del día festivo *</label>
+
+      <textarea
+        required
+        rows={3}
+        placeholder="Describe el motivo del día festivo..."
+        value={nuevoForm.motivoDiaFestivo}
+        onChange={(e) =>
+          setNuevoForm({
+            ...nuevoForm,
+            motivoDiaFestivo: e.target.value,
+          })
+        }
+      />
+
+      <small>
+        Es obligatorio justificar el registro de la guardia en día festivo.
+      </small>
+    </div>
+  )}
+</div>
               <div className="ga-form-row">
                 <div className="ga-form-field">
                   <label>Hora Fin</label>
