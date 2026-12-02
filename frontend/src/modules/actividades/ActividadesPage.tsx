@@ -33,8 +33,11 @@ import {
   OpcionInteractiva,
 } from '../../services/api';
 import { StatusBadge } from '../../components/StatusBadge';
+import { GuardiaDto } from '../guardias/types/guardias.types';
 
 export const ActividadesPage: React.FC = () => {
+
+  //tiene permisos
   const { unidadActivaId, tienePermiso, usuario } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -63,6 +66,26 @@ export const ActividadesPage: React.FC = () => {
   const [responsablesIds, setResponsablesIds] = useState<number[]>([]);
   const [esRecurrente, setEsRecurrente] = useState(false);
   const [patronRecurrencia, setPatronRecurrencia] = useState('SEMANAL');
+
+    //hook para obtener las actividades de las guardias
+const { data: misGuardias = [] } = useQuery<GuardiaDto[]>({
+  queryKey: ['guardias', 'mis-guardias'],
+  queryFn: () => apiFetch<GuardiaDto[]>('/api/guardias/mis-guardias'),
+});
+  //buscar si hay guardias activas para hoy en estado activa
+  const normalizarFecha = (fechaISO?: string) => (fechaISO ? fechaISO.slice(0, 10) : '');
+  const guardiaAsociada = React.useMemo(() => {
+  // Usamos la fecha del formulario, que está en el estado 'fechaInicio'
+  const fechaDeLaActividad = normalizarFecha(fechaInicio);
+
+  return misGuardias.find((g: any) => {
+    const fechaDeLaGuardia = normalizarFecha(g.fecha);
+    const coincideFecha = fechaDeLaGuardia === fechaDeLaActividad;
+    const estadoValido = g.estado === 'REGISTRADA';
+    return coincideFecha && estadoValido;
+  });
+// 👇 CAMBIA LA DEPENDENCIA AQUÍ
+}, [misGuardias, fechaInicio]);
 
   // Panel detalle inputs
   const [nuevoChecklistTitulo, setNuevoChecklistTitulo] = useState('');
@@ -145,38 +168,46 @@ export const ActividadesPage: React.FC = () => {
     },
   });
 
-  const crearActividadMutation = useMutation({
-    mutationFn: () =>
-      apiFetch<ActividadItem>('/api/actividades', {
-        method: 'POST',
-        body: JSON.stringify({
-          proyectoId: proyectoId || null,
-          faseProyectoId: null,
-          actividadPadreId: null,
-          unidadId,
-          departamentoId: null,
-          equipoId: null,
-          titulo,
-          descripcion,
-          prioridadId,
-          estadoActividadId,
-          fechaInicio,
-          fechaVencimiento,
-          tiempoEstimadoMinutos,
-          porcentajeAvance: 0,
-          esRecurrente,
-          patronRecurrencia: esRecurrente ? patronRecurrencia : null,
-          responsablesIds: responsablesIds.length > 0 ? responsablesIds : [usuario?.id || 1],
-          responsablePrincipalId: responsablesIds[0] || usuario?.id || 1,
-        }),
+// En ActividadesPage.tsx
+
+const crearActividadMutation = useMutation({
+  mutationFn: () =>
+    apiFetch<ActividadItem>('/api/actividades', {
+      method: 'POST',
+      body: JSON.stringify({
+        // === MANTÉN ESTE ORDEN EXACTO ===
+        proyectoId: proyectoId || null,
+        faseProyectoId: null,
+        actividadPadreId: null,
+        unidadId,
+        departamentoId: null,
+        equipoId: null,
+        titulo,
+        descripcion,
+        prioridadId,
+        estadoActividadId,
+        fechaInicio,
+        fechaVencimiento,
+        tiempoEstimadoMinutos,
+        porcentajeAvance: 0,
+        esRecurrente,
+        patronRecurrencia: esRecurrente ? patronRecurrencia : null,
+        responsablesIds: responsablesIds.length > 0 ? responsablesIds : [usuario?.id || 1],
+        responsablePrincipalId: responsablesIds[0] || usuario?.id || 1,
+
+        // 👇 LA PROPIEDAD CLAVE, AHORA EN LA POSICIÓN CORRECTA (AL FINAL) 👇
+        guardiaId: guardiaAsociada ? guardiaAsociada.id : null,
       }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['actividades'] });
-      queryClient.invalidateQueries({ queryKey: ['proyectos'] });
-      setModalNueva(false);
-    },
-    onError: (err: any) => setErrorNegocio(err.message),
-  });
+    }),
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['actividades'] });
+    queryClient.invalidateQueries({ queryKey: ['proyectos'] });
+    setModalNueva(false);
+  },
+  onError: (err: any) => setErrorNegocio(err.message),
+});
+
+
 
   const cambiarEstadoMutation = useMutation({
     mutationFn: ({ id, nuevoEstadoId }: { id: number; nuevoEstadoId: number }) =>
@@ -1103,6 +1134,14 @@ export const ActividadesPage: React.FC = () => {
               >
                 Cancelar
               </button>
+              {guardiaAsociada && (
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-700 dark:text-blue-300 flex items-center gap-2">
+                <span>Aviso</span>
+                <span>
+                  Esta actividad quedará vinculada a tu turno de hoy
+                </span>
+                </div>
+              )}
               <button
                 onClick={() => crearActividadMutation.mutate()}
                 className="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold"

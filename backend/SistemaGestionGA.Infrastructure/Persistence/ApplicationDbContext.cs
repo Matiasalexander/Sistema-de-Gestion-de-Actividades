@@ -27,13 +27,18 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Proyecto> Proyectos => Set<Proyecto>();
     public DbSet<ProyectoFase> ProyectoFases => Set<ProyectoFase>();
     public DbSet<ProyectoIntegrante> ProyectoIntegrantes => Set<ProyectoIntegrante>();
-
+    //DbSet actividades
     public DbSet<Actividad> Actividades => Set<Actividad>();
     public DbSet<ActividadAsignado> ActividadAsignados => Set<ActividadAsignado>();
     public DbSet<ActividadDependencia> ActividadDependencias => Set<ActividadDependencia>();
     public DbSet<ActividadChecklist> ActividadChecklists => Set<ActividadChecklist>();
     public DbSet<ActividadTiempo> ActividadTiempos => Set<ActividadTiempo>();
     public DbSet<ActividadHistorial> ActividadHistorial => Set<ActividadHistorial>();
+    //DbSetActividadesGuardias
+    public DbSet<Guardia> Guardias => Set<Guardia>();
+    public DbSet<GuardiaActividad> GuardiasActividades => Set<GuardiaActividad>();
+    public DbSet<GuardiaCorte> GuardiasCortes => Set<GuardiaCorte>();
+    public DbSet<GuardiaCorteDetalle> GuardiasCorteDetalles => Set<GuardiaCorteDetalle>();
 
     public DbSet<TicketCategoria> TicketCategorias => Set<TicketCategoria>();
     public DbSet<TicketTipo> TicketTipos => Set<TicketTipo>();
@@ -52,6 +57,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<ChatGrupo> ChatGrupos => Set<ChatGrupo>();
     public DbSet<ChatGrupoMiembro> ChatGrupoMiembros => Set<ChatGrupoMiembro>();
     public DbSet<ChatMensaje> ChatMensajes => Set<ChatMensaje>();
+
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -263,6 +269,115 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             .WithMany()
             .HasForeignKey(x => x.UsuarioId)
             .OnDelete(DeleteBehavior.Restrict);
+        // ==============================================================
+        // GUARDIAS: registro por colaborador y fecha (no por turno).
+        // Los campos antiguos se conservan temporalmente hasta adaptar
+        // GuardiasController y el servicio de cierre automático.
+        // ==============================================================
+        modelBuilder.Entity<Guardia>(entity =>
+        {
+            entity.ToTable("Guardias");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Folio).HasMaxLength(60).IsRequired();
+            entity.Property(e => e.Estado).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.EstadoPago).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.MotivoDiaFestivo).HasMaxLength(1000);
+            entity.Property(e => e.MotivoGuardiaAdicional).HasMaxLength(1000);
+            entity.Property(e => e.MontoPago).HasPrecision(12, 2);
+
+            entity.HasIndex(e => e.Folio).IsUnique();
+            // Un colaborador solo registra una guardia por fecha.
+            // Puede haber más de un colaborador en una misma fecha.
+            entity.HasIndex(e => new { e.UsuarioId, e.Fecha }).IsUnique();
+            entity.HasIndex(e => e.Fecha);
+            entity.HasIndex(e => e.EstadoPago);
+
+            entity.HasOne(e => e.Usuario)
+                .WithMany()
+                .HasForeignKey(e => e.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Unidad)
+                .WithMany()
+                .HasForeignKey(e => e.UnidadId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Departamento)
+                .WithMany()
+                .HasForeignKey(e => e.DepartamentoId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasMany(e => e.Actividades)
+                .WithOne(e => e.Guardia)
+                .HasForeignKey(e => e.GuardiaId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<GuardiaActividad>(entity =>
+        {
+            entity.ToTable("GuardiasActividades");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.GuardiaId);
+            entity.HasIndex(e => e.RequiereSeguimientoLunes);
+            entity.HasOne(e => e.TicketRelacionado)
+                .WithMany()
+                .HasForeignKey(e => e.TicketRelacionadoId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ==============================================================
+        // CORTES: solicitud de pago generada por gerencia.
+        // No almacenar un total general; cada detalle conserva el monto
+        // de una guardia individual para el cálculo por colaborador.
+        // ==============================================================
+        modelBuilder.Entity<GuardiaCorte>(entity =>
+        {
+            entity.ToTable("GuardiasCortes");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Folio).HasMaxLength(60).IsRequired();
+            entity.Property(e => e.Estado).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.DestinatariosCorreo).HasMaxLength(2000);
+            entity.HasIndex(e => e.Folio).IsUnique();
+            entity.HasIndex(e => new { e.FechaInicio, e.FechaFin });
+
+            entity.HasOne(e => e.GeneradoPorUsuario)
+                .WithMany()
+                .HasForeignKey(e => e.GeneradoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasMany(e => e.Detalles)
+                .WithOne(e => e.GuardiaCorte)
+                .HasForeignKey(e => e.GuardiaCorteId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GuardiaCorteDetalle>(entity =>
+        {
+            entity.ToTable("GuardiasCorteDetalles");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.MontoSolicitado).HasPrecision(12, 2);
+            entity.Property(e => e.EstadoPago).HasMaxLength(30).IsRequired();
+
+            // Impide que una guardia se solicite en dos cortes distintos.
+            entity.HasIndex(e => e.GuardiaId).IsUnique();
+            entity.HasIndex(e => new { e.GuardiaCorteId, e.UsuarioId });
+
+            entity.HasOne(e => e.Guardia)
+                .WithMany()
+                .HasForeignKey(e => e.GuardiaId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Usuario)
+                .WithMany()
+                .HasForeignKey(e => e.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ConfirmadoPorUsuario)
+                .WithMany()
+                .HasForeignKey(e => e.ConfirmadoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<PoliticaSla>()
             .HasOne(x => x.Unidad)

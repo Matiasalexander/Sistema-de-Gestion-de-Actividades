@@ -1,0 +1,1124 @@
+import React, { useState, useMemo, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "../../auth/AuthContext";
+import { apiFetch, UsuarioLista, type UnidadItem } from "../../services/api";
+import "../../styles/GuardiasPage.css";
+import {
+  GuardiaDto,
+  CreateGuardiaDto,
+  DetalleGuardiaDto,
+} from "../guardias/types/guardias.types";
+import ModalGuardiaAdicional from "./components/ModalGuardiaAdicional";
+
+const formatearFechaLocal = (fecha: Date): string => {
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+
+  return `${anio}-${mes}-${dia}`;
+};
+
+export const GuardiasPage: React.FC = () => {
+  //componente para obtener unidades
+  const { data: unidades = [], isLoading: cargandoUnidades } = useQuery<
+    UnidadItem[]
+  >({
+    queryKey: ["unidades"],
+    queryFn: () => apiFetch<UnidadItem[]>("/api/unidades"),
+  });
+  //ESTADO PARA LA NUEVA ACTIVIDAD DENTO DEL MODAL DE DETALLE
+  const [nuevaActividadTexto, setNuevaActividadTexto] = useState("");
+  //VINCULAR ACTIVIDAD A LA GUARDIA ABIERTA
+  const agregarActividadMutation = useMutation({
+    mutationFn: async ({
+      guardiaId,
+      titulo,
+    }: {
+      guardiaId: number;
+      titulo: string;
+    }) => {
+      return apiFetch(`/api/guardias/${guardiaId}/actividades`, {
+        method: "POST",
+        body: JSON.stringify({
+          titulo,
+          horaRegistro: new Date().toLocaleTimeString("es-ES", {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          completada: true,
+          guardiaId,
+        }),
+      });
+    },
+    onSuccess: async () => {
+      setNuevaActividadTexto("");
+      // Refrescamos el detalle de la guardia actual
+      if (guardiaDetalle) {
+        const actualizado = await apiFetch<DetalleGuardiaDto>(
+          `/api/guardias/${guardiaDetalle.id}`,
+        );
+        setGuardiaDetalle(actualizado);
+      }
+      queryClient.invalidateQueries({ queryKey: ["guardias"] });
+    },
+  });
+  //OBTENER UNIDAD
+  const { usuario, unidadActivaId, tienePermiso } = useAuth();
+  const queryClient = useQueryClient();
+
+  //consulta los usuarios para obtener los IDS reales
+  const { data: directorio = [] } = useQuery<UsuarioLista[]>({
+    queryKey: ["directorio"],
+    queryFn: () => apiFetch<UsuarioLista[]>("/api/usuarios/directorio"),
+  });
+  //estados de la actividad
+
+    //ESTADOS DE LA GUARDIA AUTORIZADA
+    const [guardiaAdicionalAutorizada, setGuardiaAdicionalAutorizada] = useState(false);
+
+    //modales de autorización de guardia adicional
+  const [modalGuardiaAdicional, setModalGuardiaAdicional] = useState(false);
+  const [motivoGuardiaAdicional, setMotivoGuardiaAdicional] = useState("");
+
+  // Estados de vista y control
+  const [vistaActiva, setVistaActiva] = useState<
+    "calendario" | "todas" | "mis-guardias"
+  >("calendario");
+  const [busqueda, setBusqueda] = useState<string>("");
+  const [fechaSeleccionada, setFechaSeleccionada] = useState<Date>(new Date());
+  const [mesActual, setMesActual] = useState<Date>(new Date());
+
+  // Estados de modales
+  const [modalCrearAbierto, setModalCrearAbierto] = useState<boolean>(false);
+  const [guardiaDetalle, setGuardiaDetalle] =
+    useState<DetalleGuardiaDto | null>(null);
+
+  // Formulario nueva guardia
+  const [nuevoForm, setNuevoForm] = useState<{
+    titulo: string;
+    unidadId: number;
+    fecha: string;
+    horaInicio: string;
+    horaFin: string;
+    usuarioId: number;
+
+    observaciones: string;
+    esDiaFestivo: boolean;
+    motivoDiaFestivo: string;
+  }>({
+    titulo: "",
+    unidadId: unidadActivaId || 0,
+    fecha: new Date().toISOString().slice(0, 10),
+    horaInicio: "08:00",
+    horaFin: "16:00",
+   usuarioId: usuario?.id || 0,
+    observaciones: "",
+    esDiaFestivo: false,
+    motivoDiaFestivo: "",
+  });
+
+  useEffect(() => {
+  if (!usuario?.id) return;
+
+  setNuevoForm((prev) => ({
+    ...prev,
+    usuarioId: usuario.id,
+  }));
+}, [usuario?.id]);
+
+  const esDiaLaboral = useMemo(() => {
+    if (!nuevoForm.fecha) return false;
+    const fecha = new Date(`${nuevoForm.fecha}T00:00:00`);
+    const diaSemana = fecha.getDay();
+    return diaSemana !== 0 && diaSemana !== 6;
+  }, [nuevoForm.fecha]);
+
+  // Query React Query con apiFetch (gestiona automáticamente el token JWT)
+  const {
+    data: guardias = [],
+    isLoading: cargando,
+    error,
+  } = useQuery<GuardiaDto[]>({
+    queryKey: ["guardias", vistaActiva],
+    queryFn: () => {
+      const endpoint =
+        vistaActiva === "mis-guardias"
+          ? "/api/guardias/mis-guardias"
+          : "/api/guardias";
+      return apiFetch<GuardiaDto[]>(endpoint);
+    },
+  });
+
+  //Detectar si hay un colaborador haciendo guardia
+const guardiaExistenteDelUsuario = useMemo(() => {
+  const fechaSeleccionada = nuevoForm.fecha;
+
+  if (!fechaSeleccionada) return null;
+
+  return guardias.find((guardia) => {
+    const fechaGuardia = guardia.fecha?.slice(0, 10);
+
+    return (
+      fechaGuardia === fechaSeleccionada &&
+      guardia.esGuardiaAdicional !== true
+    );
+  }) ?? null;
+}, [guardias, nuevoForm.fecha]);
+
+  console.table(
+  guardias.map((guardia) => ({
+    id: guardia.id,
+    folio: guardia.folio,
+    usuarioId: guardia.usuarioId ?? guardia.idUsuario,
+    usuarioNombre: guardia.usuarioNombre,
+    fecha: guardia.fecha,
+    fechaNormalizada: guardia.fecha?.slice(0, 10),
+  }))
+);
+
+console.log("Fecha seleccionada:", nuevoForm.fecha);
+console.log("Usuario seleccionado:", nuevoForm.usuarioId);
+console.log("Guardia detectada:", guardiaExistenteDelUsuario);
+  console.log("Guardia existente:", guardiaExistenteDelUsuario);
+  // Mutación para creación de guardia (POST /api/guardias)
+  const crearGuardiaMutation = useMutation({
+    mutationFn: (form: typeof nuevoForm) => {
+      const payload: CreateGuardiaDto = {
+  titulo: form.titulo,
+  ubicacion: "",
+  fecha: form.fecha,
+  horaInicio: `${form.horaInicio}:00`,
+  horaFin: `${form.horaFin}:00`,
+  usuarioId: Number(form.usuarioId),
+  unidadId: Number(form.unidadId),
+  observaciones: form.observaciones,
+  esDiaFestivo: form.esDiaFestivo,
+  motivoDiaFestivo: form.esDiaFestivo
+    ? form.motivoDiaFestivo.trim()
+    : null,
+
+  // Autorización de guardia adicional
+  esGuardiaAdicional: guardiaAdicionalAutorizada,
+  motivoGuardiaAdicional: guardiaAdicionalAutorizada
+    ? motivoGuardiaAdicional.trim()
+    : null,
+};
+console.log("PAYLOAD GUARDIA:", payload);
+      return apiFetch<GuardiaDto>("/api/guardias", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["guardias"] });
+      setModalCrearAbierto(false);
+      setNuevoForm({
+        titulo: "",
+        unidadId: unidadActivaId || 0,
+        fecha: new Date().toISOString().slice(0, 10),
+        horaInicio: "08:00",
+        horaFin: "16:00",
+        usuarioId: directorio[0]?.id || 1,
+        observaciones: "",
+        esDiaFestivo: false,
+        motivoDiaFestivo: "",
+      });
+    },
+
+    onError: (err: any) => {
+      console.error("Detalle del error 400:", err);
+      alert(err.message || "Error al guardar la guardia");
+    },
+  });
+
+  // GET /api/guardias/{id}
+  const handleVerDetalle = async (id: number) => {
+    try {
+      const detalle = await apiFetch<DetalleGuardiaDto>(`/api/guardias/${id}`);
+      setGuardiaDetalle(detalle);
+    } catch (err: any) {
+      alert(err.message || "No se pudo obtener el detalle de la guardia");
+    }
+  };
+
+const handleSubmitCrear = (e: React.FormEvent) => {
+  e.preventDefault();
+
+  // Regla de negocio: lunes a viernes requieren día festivo
+  if (esDiaLaboral && !nuevoForm.esDiaFestivo) {
+    alert("Las guardias de lunes a viernes requieren marcar Día festivo.");
+    return;
+  }
+
+  // Todo día festivo requiere una justificación
+  if (
+    nuevoForm.esDiaFestivo &&
+    !nuevoForm.motivoDiaFestivo.trim()
+  ) {
+    alert("Debes proporcionar el motivo del día festivo.");
+    return;
+  }
+
+  // Validar guardia existente y autorización
+  if (guardiaExistenteDelUsuario && !guardiaAdicionalAutorizada) {
+    setMotivoGuardiaAdicional("");
+    setModalGuardiaAdicional(true);
+    return;
+  }
+
+  // Validar que exista una justificación para la guardia adicional
+  if (
+    guardiaExistenteDelUsuario &&
+    guardiaAdicionalAutorizada &&
+    !motivoGuardiaAdicional.trim()
+  ) {
+    alert("Debes proporcionar el motivo de la guardia adicional.");
+    setModalGuardiaAdicional(true);
+    return;
+  }
+
+  crearGuardiaMutation.mutate(nuevoForm);
+};
+
+  // Filtrado de guardias para el día seleccionado en el calendario
+const guardiasDelDia = useMemo(() => {
+  const fechaFiltroStr = formatearFechaLocal(fechaSeleccionada);
+
+  return guardias.filter(
+    (g) => g.fecha?.slice(0, 10) === fechaFiltroStr
+  );
+}, [guardias, fechaSeleccionada]);
+
+  // Filtrado por buscador
+  const guardiasFiltradas = useMemo(() => {
+    if (!busqueda.trim()) return guardias;
+    const query = busqueda.toLowerCase();
+    return guardias.filter(
+      (g) =>
+        g.titulo.toLowerCase().includes(query) ||
+        g.ubicacion.toLowerCase().includes(query) ||
+        (g.usuarioAsignado && g.usuarioAsignado.toLowerCase().includes(query)),
+    );
+  }, [guardias, busqueda]);
+
+  // Cuadrícula mensual
+  const generarDiasCalendario = () => {
+    const anio = mesActual.getFullYear();
+    const mes = mesActual.getMonth();
+    const primerDiaSemana = new Date(anio, mes, 1).getDay();
+    const diaInicio = primerDiaSemana === 0 ? 6 : primerDiaSemana - 1;
+    const totalDiasMes = new Date(anio, mes + 1, 0).getDate();
+    const totalDiasMesAnterior = new Date(anio, mes, 0).getDate();
+
+    const celdas = [];
+    for (let i = diaInicio - 1; i >= 0; i--) {
+      celdas.push({
+        dia: totalDiasMesAnterior - i,
+        mesOffset: -1,
+        actual: false,
+      });
+    }
+    for (let i = 1; i <= totalDiasMes; i++) {
+      celdas.push({ dia: i, mesOffset: 0, actual: true });
+    }
+    const restantes =
+      35 - celdas.length > 0 ? 35 - celdas.length : 42 - celdas.length;
+    for (let i = 1; i <= restantes; i++) {
+      celdas.push({ dia: i, mesOffset: 1, actual: false });
+    }
+    return celdas;
+  };
+
+  const cambiarMes = (offset: number) => {
+    setMesActual(
+      new Date(mesActual.getFullYear(), mesActual.getMonth() + offset, 1),
+    );
+  };
+  //verificar guardia existente
+  const verificarGuardiaExistente = (usuarioId: number, fecha: string) => {
+    const existente = guardias.find((guardia) => {
+      const idUsuario = Number(guardia.usuarioId ?? guardia.idUsuario);
+
+      return idUsuario === usuarioId && guardia.fecha.slice(0, 10) === fecha;
+    });
+
+    if (existente) {
+      setMotivoGuardiaAdicional("");
+      setModalGuardiaAdicional(true);
+    } else {
+      setModalGuardiaAdicional(false);
+    }
+  };
+
+  return (
+    <div className="ga-layout">
+      {/* Contenedor Principal */}
+      <main className="ga-main">
+        {/* Barra Superior */}
+        <header className="ga-topbar">
+          <div className="ga-topbar-title">
+            <h1>Panel de Control de Guardias</h1>
+            <p>Vista general de actividades y asignaciones</p>
+          </div>
+
+          <div className="ga-topbar-actions">
+            <div className="ga-search">
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                />
+              </svg>
+              <input
+                type="text"
+                placeholder="Buscar guardias, ubicaciones, personal..."
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+              />
+            </div>
+
+            <button
+              type="button"
+              className="ga-icon-btn"
+              aria-label="Notificaciones"
+            >
+              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+                />
+              </svg>
+              <span className="ga-badge-dot">2</span>
+            </button>
+
+            {tienePermiso("actividades.crear") && (
+              <button
+                type="button"
+                className="ga-btn-primary"
+                onClick={() => setModalCrearAbierto(true)}
+              >
+                <span>+ Nueva Guardia</span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Vista: Calendario y Dashboard */}
+        {vistaActiva === "calendario" ? (
+          <div className="ga-dashboard-content">
+            {/* Columna Izquierda: Calendario & KPIs */}
+            <div className="ga-col-left">
+              <div className="ga-card ga-calendar-card">
+                <div className="ga-card-header">
+                  <h2>Calendario</h2>
+                  <div className="ga-calendar-controls">
+                    <div className="ga-btn-group">
+                      <button type="button" onClick={() => cambiarMes(-1)}>
+                        &lt;
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMesActual(new Date())}
+                      >
+                        Hoy
+                      </button>
+                      <button type="button" onClick={() => cambiarMes(1)}>
+                        &gt;
+                      </button>
+                    </div>
+                    <span className="ga-current-month">
+                      {mesActual.toLocaleString("es-ES", {
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </span>
+                    <div className="ga-view-toggles">
+                      <button type="button" className="active">
+                        Mes
+                      </button>
+                      <button type="button">Semana</button>
+                      <button type="button">Día</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="ga-calendar-weekdays">
+                  <div>Lun</div>
+                  <div>Mar</div>
+                  <div>Mié</div>
+                  <div>Jue</div>
+                  <div>Vie</div>
+                  <div>Sáb</div>
+                  <div className="ga-weekday-sun">Dom</div>
+                </div>
+
+                <div className="ga-calendar-grid">
+                  {generarDiasCalendario().map((item, idx) => {
+  // Construir la fecha real de la celda,
+  // incluyendo los días de meses anteriores y siguientes.
+  const fechaCelda = new Date(
+    mesActual.getFullYear(),
+    mesActual.getMonth() + item.mesOffset,
+    item.dia
+  );
+
+  const diaDateStr = formatearFechaLocal(fechaCelda);
+
+  // Obtener todas las guardias correspondientes a ese día.
+  const guardiasDeLaCelda = guardias.filter(
+    (g) => g.fecha?.slice(0, 10) === diaDateStr
+  );
+
+  const tieneGuardia = guardiasDeLaCelda.length > 0;
+                    const esHoy =
+                      item.actual &&
+                      item.dia === fechaSeleccionada.getDate() &&
+                      mesActual.getMonth() === fechaSeleccionada.getMonth();
+
+                    return (
+                      <div
+                        key={idx}
+                        className={`ga-calendar-cell ${!item.actual ? "ga-cell-muted" : ""} ${esHoy ? "ga-cell-active" : ""}`}
+                        onClick={() => {
+                          if (item.actual) {
+                            setFechaSeleccionada(
+                              new Date(
+                                mesActual.getFullYear(),
+                                mesActual.getMonth(),
+                                item.dia,
+                              ),
+                            );
+                          }
+                        }}
+                      >
+                        <span>{item.dia}</span>
+                        {tieneGuardia && (
+  <div className="ga-calendar-guardias">
+    {guardiasDeLaCelda.slice(0, 2).map((guardia) => (
+      <span
+        key={guardia.id}
+        className={`ga-calendar-guardia ${
+          guardia.esGuardiaAdicional
+            ? "ga-calendar-guardia-adicional"
+            : "ga-calendar-guardia-principal"
+        }`}
+        title={
+          guardia.esGuardiaAdicional
+            ? `${guardia.usuarioNombre} - Guardia adicional`
+            : `${guardia.usuarioNombre} - Guardia principal`
+        }
+      >
+        {guardia.usuarioNombre || "Sin nombre"}
+      </span>
+    ))}
+
+    {guardiasDeLaCelda.length > 2 && (
+      <span className="ga-calendar-mas">
+        +{guardiasDeLaCelda.length - 2} más
+      </span>
+    )}
+  </div>
+)}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Fila de 4 Indicadores (KPIs) */}
+              <div className="ga-kpi-row">
+                <div className="ga-kpi-card">
+                  <div className="ga-kpi-header">
+                    <span>Guardias del mes</span>
+                    <div className="ga-kpi-icon ga-kpi-blue">📅</div>
+                  </div>
+                  <div className="ga-kpi-value">{guardias.length}</div>
+                  <div className="ga-kpi-trend ga-trend-up">
+                    ↑ 12% vs. mes anterior
+                  </div>
+                </div>
+
+                <div className="ga-kpi-card">
+                  <div className="ga-kpi-header">
+                    <span>Guardias activas</span>
+                    <div className="ga-kpi-icon ga-kpi-purple">🛡️</div>
+                  </div>
+                  <div className="ga-kpi-value">
+                    {guardias.filter((g) => g.estado === "Activa").length}
+                  </div>
+                  <div className="ga-kpi-trend ga-trend-up">
+                    ↑ 8% vs. mes anterior
+                  </div>
+                </div>
+
+                <div className="ga-kpi-card">
+                  <div className="ga-kpi-header">
+                    <span>Pendientes de corte</span>
+                    <div className="ga-kpi-icon ga-kpi-teal">✓</div>
+                  </div>
+                  <div className="ga-kpi-value">
+                    {
+                      guardias.filter(
+                        (g) => g.estado === "Pendiente" || !g.idCorte,
+                      ).length
+                    }
+                  </div>
+                  <div className="ga-kpi-trend ga-trend-down">
+                    ↓ 15% vs. mes anterior
+                  </div>
+                </div>
+
+                <div className="ga-kpi-card">
+                  <div className="ga-kpi-header">
+                    <span>Horas estimadas</span>
+                    <div className="ga-kpi-icon ga-kpi-purple">⏰</div>
+                  </div>
+                  <div className="ga-kpi-value">96h</div>
+                  <div className="ga-kpi-trend ga-trend-up">
+                    ↑ 8% vs. mes anterior
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Columna Derecha: Guardias de Hoy & Acciones Rápidas */}
+            <div className="ga-col-right">
+              <div className="ga-card ga-today-card">
+                <div className="ga-card-header">
+                  <div>
+                    <h2>Guardias de hoy</h2>
+                    <span className="ga-date-sub">
+                      {fechaSeleccionada.toLocaleDateString("es-ES", {
+                        weekday: "long",
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="ga-appointments-list">
+                  {guardiasDelDia.length === 0 ? (
+                    <div className="ga-empty-state">
+                      No hay guardias programadas para este día.
+                    </div>
+                  ) : (
+                    guardiasDelDia.map((g) => (
+                      <div
+                        key={g.id}
+                        className={`ga-appointment-item ga-border-${g.estado}`}
+                        onClick={() => handleVerDetalle(g.id)}
+                      >
+                        <div className="ga-app-time">
+                          {g.fecha}
+                        </div>
+                        <div className="ga-app-content">
+                          <div className="ga-app-title">{g.titulo}</div>
+                          <div className="ga-app-location">{g.ubicacion}</div>
+                          <span className={`ga-app-pill ga-pill-${g.estado}`}>
+                            {g.usuarioNombre ||
+                              g.usuarioAsignado ||
+                              "Sin asignar"}
+                          </span>
+                        </div>
+                        <div className="ga-app-avatar">
+                          {g.usuarioAsignado
+                            ? g.usuarioAsignado.charAt(0)
+                            : "A"}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className="ga-see-all-link"
+                  onClick={() => setVistaActiva("todas")}
+                >
+                  Ver todas las guardias &gt;
+                </button>
+              </div>
+
+              {/* Acciones Rápidas */}
+              <div className="ga-card ga-quick-card">
+                <div className="ga-card-header">
+                  <h2>Acciones rápidas</h2>
+                </div>
+                <div className="ga-quick-grid">
+                  <button
+                    type="button"
+                    className="ga-quick-btn"
+                    onClick={() => setModalCrearAbierto(true)}
+                  >
+                    <div className="ga-quick-icon">👤+</div>
+                    <span>Asignar</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="ga-quick-btn"
+                    onClick={() => setModalCrearAbierto(true)}
+                  >
+                    <div className="ga-quick-icon">📅+</div>
+                    <span>Nueva guardia</span>
+                  </button>
+                  <button type="button" className="ga-quick-btn">
+                    <div className="ga-quick-icon">✓</div>
+                    <span>Ver cortes</span>
+                  </button>
+                  <button type="button" className="ga-quick-btn">
+                    <div className="ga-quick-icon">📄</div>
+                    <span>Reporte</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Vista de Listado Tabular */
+          <div className="ga-card ga-full-list-card">
+            <div className="ga-card-header">
+              <h2>
+                {vistaActiva === "mis-guardias"
+                  ? "Mis Guardias Asignadas"
+                  : "Listado General de Guardias"}
+              </h2>
+              <span className="ga-date-sub">
+                {guardiasFiltradas.length} registros cargados
+              </span>
+            </div>
+
+            {cargando ? (
+              <p className="ga-loading-text">Cargando datos desde la API...</p>
+            ) : error ? (
+              <p className="ga-error-text">
+                No se pudieron cargar las guardias.
+              </p>
+            ) : guardiasFiltradas.length === 0 ? (
+              <div className="ga-empty-state">
+                No se encontraron guardias registradas.
+              </div>
+            ) : (
+              <div className="ga-table-wrapper">
+                <table className="ga-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Título</th>
+                      <th>Ubicación / Sector</th>
+                      <th>Fecha</th>
+                      <th>Horario</th>
+                      <th>Personal Asignado</th>
+                      <th>Estado</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {guardiasFiltradas.map((g) => (
+                      <tr key={g.id}>
+                        <td>#{g.id}</td>
+                        <td className="ga-cell-bold">{g.titulo}</td>
+                        <td>{g.ubicacion}</td>
+                        <td>{g.fecha}</td>
+                        <td>
+                          {g.horaInicio || "08:00"} - {g.horaFin || "16:00"}
+                        </td>
+                        <td>
+                          {g.usuarioNombre ||
+                            g.usuarioAsignado ||
+                            "Sin asignar"}
+                        </td>
+                        <td>
+                          <span className={`ga-app-pill ga-pill-${g.estado}`}>
+                            {g.estado}
+                          </span>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="ga-btn-table"
+                            onClick={() => handleVerDetalle(g.id)}
+                          >
+                            Ver Detalle
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* Modal Crear Nueva Guardia (POST /api/guardias) */}
+      {modalCrearAbierto && (
+        <div className="ga-modal-overlay">
+          <div className="ga-modal-card">
+            <div className="ga-modal-header">
+              <h3>Registrar Nueva Guardia</h3>
+              <button
+                type="button"
+                className="ga-close-btn"
+                onClick={() => setModalCrearAbierto(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleSubmitCrear} className="ga-modal-form">
+              <div className="ga-form-field">
+                <label>Título de la guardia</label>
+                <input
+                  required
+                  placeholder="Ej. Guardia Nocturna Almacén"
+                  value={nuevoForm.titulo}
+                  onChange={(e) =>
+                    setNuevoForm({ ...nuevoForm, titulo: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="ga-form-field">
+                <label>Unidad de negocio</label>
+
+                <select
+                  required
+                  value={nuevoForm.unidadId}
+                  disabled={cargandoUnidades}
+                  onChange={(e) =>
+                    setNuevoForm({
+                      ...nuevoForm,
+                      unidadId: Number(e.target.value),
+                    })
+                  }
+                >
+                  <option value={0}>
+                    {cargandoUnidades
+                      ? "Cargando unidades..."
+                      : "Selecciona una unidad"}
+                  </option>
+
+                  {unidades
+                    .filter((unidad) => unidad.activa)
+                    .map((unidad) => (
+                      <option key={unidad.id} value={unidad.id}>
+                        {unidad.nombre}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div className="ga-form-row">
+                <div className="ga-form-field">
+                  <label>Fecha</label>
+                  <input
+                    type="date"
+                    required
+                    value={nuevoForm.fecha}
+                    onChange={(e) => {
+                      const fecha = e.target.value;
+
+                      setNuevoForm({
+                        ...nuevoForm,
+                        fecha,
+                      });
+
+                      verificarGuardiaExistente(nuevoForm.usuarioId, fecha);
+                    }}
+                  />
+                </div>
+                <div className="ga-form-field">
+                  <label>Hora Inicio</label>
+                  <input
+                    type="time"
+                    value={nuevoForm.horaInicio}
+                    onChange={(e) =>
+                      setNuevoForm({ ...nuevoForm, horaInicio: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              {/* Configuración de día festivo */}
+              <div className="ga-form-field">
+                <label
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "10px",
+                    cursor: "pointer",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={nuevoForm.esDiaFestivo}
+                    onChange={(e) =>
+                      setNuevoForm({
+                        ...nuevoForm,
+                        esDiaFestivo: e.target.checked,
+                        motivoDiaFestivo: e.target.checked
+                          ? nuevoForm.motivoDiaFestivo
+                          : "",
+                      })
+                    }
+                  />
+
+                  <span>
+                    Indicar si la guardia corresponde a un día festivo
+                  </span>
+                </label>
+                {/*
+  {esDiaLaboral && !nuevoForm.esDiaFestivo && (
+    <div className="badge-df">
+    <small>
+      Las guardias de lunes a viernes requieren marcarse como día festivo.
+    </small>
+    </div>
+  )}
+*/}
+                {nuevoForm.esDiaFestivo && (
+                  <div className="ga-form-field">
+                    <label>Motivo del día festivo *</label>
+
+                    <textarea
+                      required
+                      rows={3}
+                      placeholder="Describe el motivo del día festivo..."
+                      value={nuevoForm.motivoDiaFestivo}
+                      onChange={(e) =>
+                        setNuevoForm({
+                          ...nuevoForm,
+                          motivoDiaFestivo: e.target.value,
+                        })
+                      }
+                    />
+
+                    <small>
+                      Es obligatorio justificar el registro de la guardia en día
+                      festivo.
+                    </small>
+                  </div>
+                )}
+              </div>
+              <div className="ga-form-row">
+                <div className="ga-form-field">
+                  <label>Hora Fin</label>
+                  <input
+                    type="time"
+                    value={nuevoForm.horaFin}
+                    onChange={(e) =>
+                      setNuevoForm({ ...nuevoForm, horaFin: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="ga-form-field">
+                  <label>Colaborador asignado: </label>
+                  <select
+  value={usuario?.id ?? ""}
+  disabled
+>
+  {usuario && (
+    <option value={usuario.id}>
+      {usuario.nombreCompleto}
+    </option>
+  )}
+</select>
+                </div>
+              </div>
+
+              <div className="ga-form-field">
+                <label>Observaciones (opcional)</label>
+                <input
+                  placeholder="Instrucciones o detalles adicionales"
+                  value={nuevoForm.observaciones}
+                  onChange={(e) =>
+                    setNuevoForm({
+                      ...nuevoForm,
+                      observaciones: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="ga-modal-footer">
+                <button
+                  type="button"
+                  className="ga-btn-cancel"
+                  onClick={() => setModalCrearAbierto(false)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="ga-btn-submit"
+                  disabled={crearGuardiaMutation.isPending}
+                >
+                  {crearGuardiaMutation.isPending
+                    ? "Guardando..."
+                    : "Guardar Guardia"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+<ModalGuardiaAdicional
+  abierto={modalGuardiaAdicional}
+  guardiaExistente={guardiaExistenteDelUsuario}
+  motivo={motivoGuardiaAdicional}
+  onMotivoChange={setMotivoGuardiaAdicional}
+  onCancelar={() => {
+  setModalGuardiaAdicional(false);
+  setMotivoGuardiaAdicional("");
+  setGuardiaAdicionalAutorizada(false);
+  setModalCrearAbierto(false);
+}}
+  onAutorizar={() => {
+  if (!motivoGuardiaAdicional.trim()) return;
+
+  setGuardiaAdicionalAutorizada(true);
+  setModalGuardiaAdicional(false);
+}}
+/>
+      {/* Modal Detalle de Guardia (GET /api/guardias/{id}) */}
+      {guardiaDetalle && (
+        <div className="ga-modal-overlay">
+          <div className="ga-modal-card ga-modal-card-lg">
+            <div className="ga-modal-header">
+              <div>
+                <h3>Detalle de Guardia #{guardiaDetalle.id}</h3>
+                <span className="ga-date-sub">
+                  {guardiaDetalle.titulo} — {guardiaDetalle.ubicacion}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="ga-close-btn"
+                onClick={() => setGuardiaDetalle(null)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="ga-modal-body">
+              {/* Info General del Turno */}
+              <div className="ga-detail-grid">
+                <div className="ga-detail-item">
+                  <span className="ga-detail-label">Fecha:</span>
+                  <span className="ga-detail-value">
+                    {guardiaDetalle.fecha}
+                  </span>
+                </div>
+                <div className="ga-detail-item">
+                  <span className="ga-detail-label">Horario:</span>
+                  <span className="ga-detail-value">
+                    {guardiaDetalle.horaInicio} - {guardiaDetalle.horaFin}
+                  </span>
+                </div>
+                <div className="ga-detail-item">
+                  <span className="ga-detail-label">Responsable:</span>
+                  <span className="ga-detail-value">
+                    {guardiaDetalle.usuarioNombre ||
+                      guardiaDetalle.usuarioAsignado ||
+                      "Sin asignar"}
+                  </span>
+                </div>
+                <div className="ga-detail-item">
+                  <span className="ga-detail-label">Estado:</span>
+                  <span
+                    className={`ga-app-pill ga-pill-${guardiaDetalle.estado}`}
+                  >
+                    {guardiaDetalle.estado}
+                  </span>
+                </div>
+              </div>
+
+              {/* Sección: Bitácora de Actividades en esta Guardia */}
+              {/* ================================================== */}
+              {/* ACTIVIDADES GENERALES VINCULADAS A LA GUARDIA      */}
+              {/* ================================================== */}
+
+              <div className="ga-activities-section">
+                <div className="ga-activities-header">
+                  <h4>
+                    🛠️ Actividades realizadas (
+                    {guardiaDetalle.actividadesGenerales?.length || 0})
+                  </h4>
+                </div>
+
+                <div className="ga-activities-list">
+                  {!guardiaDetalle.actividadesGenerales ||
+                  guardiaDetalle.actividadesGenerales.length === 0 ? (
+                    <p className="ga-empty-activities">
+                      No hay actividades generales vinculadas a esta guardia.
+                    </p>
+                  ) : (
+                    guardiaDetalle.actividadesGenerales.map((act) => (
+                      <div key={act.id} className="ga-activity-item">
+                        <div
+                          className={`ga-activity-check ${
+                            act.porcentajeAvance === 100 ? "completed" : ""
+                          }`}
+                        >
+                          {act.porcentajeAvance === 100 ? "✓" : "○"}
+                        </div>
+
+                        <div className="ga-activity-info">
+                          <span className="ga-activity-title">
+                            {act.codigo} — {act.titulo}
+                          </span>
+
+                          {act.descripcion && (
+                            <span className="ga-activity-meta">
+                              {act.descripcion}
+                            </span>
+                          )}
+
+                          <span className="ga-activity-meta">
+                            Estado: {act.estadoActividad} | Prioridad:{" "}
+                            {act.prioridad}
+                          </span>
+
+                          <span className="ga-activity-meta">
+                            Avance: {act.porcentajeAvance}%
+                          </span>
+
+                          <span className="ga-activity-meta">
+                            Jornada: {act.tipoJornada}
+                          </span>
+
+                          {act.fechaVencimiento && (
+                            <span className="ga-activity-meta">
+                              Vencimiento: {act.fechaVencimiento}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="ga-modal-footer">
+              <button
+                type="button"
+                className="ga-btn-submit"
+                onClick={() => setGuardiaDetalle(null)}
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

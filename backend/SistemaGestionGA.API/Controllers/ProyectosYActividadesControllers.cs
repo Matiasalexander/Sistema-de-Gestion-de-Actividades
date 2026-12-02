@@ -466,7 +466,8 @@ public class ActividadesController(
             EsRecurrente = dto.EsRecurrente,
             PatronRecurrencia = dto.PatronRecurrencia,
             CreadoPorId = currentUser.UsuarioId,
-            ModificadoPorId = currentUser.UsuarioId
+            ModificadoPorId = currentUser.UsuarioId,
+            GuardiaId = dto.GuardiaId
         };
 
         db.Actividades.Add(actividad);
@@ -759,7 +760,8 @@ public class ActividadesController(
             origen.EsRecurrente,
             origen.PatronRecurrencia,
             origen.Asignados.Select(a => a.UsuarioId).ToList(),
-            origen.Asignados.FirstOrDefault(a => a.EsPrincipal)?.UsuarioId);
+            origen.Asignados.FirstOrDefault(a => a.EsPrincipal)?.UsuarioId, null
+            );
 
         var resultado = await CrearActividad(dto, ct);
         var nuevaId = resultado.Value!.Id;

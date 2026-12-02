@@ -138,6 +138,7 @@ export const ChatPage: React.FC = () => {
         accessTokenFactory: () => tokenStorage.getAccess() || '',
       })
       .withAutomaticReconnect()
+      .configureLogging(signalR.LogLevel.Warning)
       .build();
 
     connection.on('NuevoMensajeChat', (nuevoMsg: ChatMensajeItem) => {
@@ -171,10 +172,22 @@ export const ChatPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['actividades'] });
     });
 
-    connection.start().catch(() => {});
+    let cancelado = false;
+    let startPromise: Promise<void> | null = null;
+
+    const startTimer = window.setTimeout(() => {
+      if (cancelado) return;
+      startPromise = connection.start().catch(() => {});
+    }, 0);
 
     return () => {
-      connection.stop();
+      cancelado = true;
+      window.clearTimeout(startTimer);
+      if (startPromise) {
+        startPromise.finally(() => {
+          connection.stop().catch(() => {});
+        });
+      }
     };
   }, [grupoSeleccionadoId, queryClient]);
 

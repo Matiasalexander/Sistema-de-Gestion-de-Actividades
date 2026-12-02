@@ -1,0 +1,618 @@
+﻿
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using SistemaGestionGA.Application.DTOs;
+using SistemaGestionGA.Application.Interfaces;
+using SistemaGestionGA.Domain.Entities;
+using SistemaGestionGA.Infrastructure.Persistence;
+using SistemaGestionGA.Shared.Models;
+
+namespace SistemaGestionGA.API.Controllers;
+
+[ApiController]
+[Route("api/guardias")]
+[Authorize]
+public class GuardiasController(
+    ApplicationDbContext db,
+    ICurrentUserService currentUser) : ControllerBase
+{
+    private const decimal TarifaGuardia = 750.00m;
+
+    // ======================================================
+    // SEGURIDAD
+    // ======================================================
+
+    private async Task<Usuario>
+        ValidarAccesoDepartamentoSistemasAsync(
+            CancellationToken ct)
+    {
+        var userId = currentUser.UsuarioId
+            ?? throw new DomainRuleException(
+                "Sesión no válida.",
+                "NO_AUTENTICADO",
+                401);
+
+        var usuario = await db.Usuarios
+            .Include(u => u.Departamento)
+            .Include(u => u.UsuarioRoles)
+                .ThenInclude(ur => ur.Rol)
+            .FirstOrDefaultAsync(
+                u => u.Id == userId && u.Activo,
+                ct)
+            ?? throw new DomainRuleException(
+                "Usuario no encontrado o inactivo.",
+                "NO_AUTENTICADO",
+                401);
+
+        var esAdmin = usuario.AccesoGlobalUnidades
+            || usuario.UsuarioRoles.Any(r =>
+                r.Rol != null &&
+                (r.Rol.Codigo == "SUPER_ADMIN"
+                 || r.Rol.Codigo == "ADMIN"));
+
+        var departamento = usuario.Departamento?.Nombre
+            ?? string.Empty;
+
+        var codigoDepartamento =
+            usuario.Departamento?.Codigo ?? string.Empty;
+
+        var esSistemas =
+            departamento.Contains(
+                "Sistemas",
+                StringComparison.OrdinalIgnoreCase)
+            || departamento.Contains(
+                "Tecnología",
+                StringComparison.OrdinalIgnoreCase)
+            || departamento.Contains(
+                "TI",
+                StringComparison.OrdinalIgnoreCase)
+            || codigoDepartamento.Contains(
+                "SISTEMA",
+                StringComparison.OrdinalIgnoreCase)
+            || codigoDepartamento.Contains(
+                "TI",
+                StringComparison.OrdinalIgnoreCase);
+
+        if (!esSistemas && !esAdmin)
+        {
+            throw new DomainRuleException(
+                "Acceso restringido al Departamento de Sistemas.",
+                "ACCESO_DEPARTAMENTO_DENEGADO",
+                403);
+        }
+
+        return usuario;
+    }
+
+    // ======================================================
+    // GET /api/guardias
+    // LISTADO Y FILTROS
+    // ======================================================
+
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<GuardiaDto>>>
+        Listar(
+            [FromQuery] DateOnly? fechaInicio,
+            [FromQuery] DateOnly? fechaFin,
+            [FromQuery] string? estadoPago,
+            [FromQuery] int? usuarioId,
+            CancellationToken ct)
+    {
+        await ValidarAccesoDepartamentoSistemasAsync(ct);
+
+        if (fechaInicio.HasValue
+            && fechaFin.HasValue
+            && fechaInicio.Value > fechaFin.Value)
+        {
+            throw new DomainRuleException(
+                "La fecha inicial no puede ser mayor a la final.",
+                "RANGO_INVALIDO",
+                400);
+        }
+
+        var query = db.Guardias
+            .AsNoTracking()
+            .Include(g => g.Usuario)
+            .Include(g => g.Unidad)
+            .Include(g => g.Departamento)
+            .Include(g => g.Actividades)
+            .AsQueryable();
+
+        if (fechaInicio.HasValue)
+        {
+            query = query.Where(
+                g => g.Fecha >= fechaInicio.Value);
+        }
+
+        if (fechaFin.HasValue)
+        {
+            query = query.Where(
+                g => g.Fecha <= fechaFin.Value);
+        }
+
+        if (usuarioId.HasValue)
+        {
+            query = query.Where(
+                g => g.UsuarioId == usuarioId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(estadoPago))
+        {
+            var estadoNormalizado =
+                estadoPago.Trim().ToUpperInvariant();
+
+            if (estadoNormalizado != "PENDIENTE"
+                && estadoNormalizado != "SOLICITADO"
+                && estadoNormalizado != "PAGADO")
+            {
+                throw new DomainRuleException(
+                    "Estado de pago no válido.",
+                    "ESTADO_PAGO_INVALIDO",
+                    400);
+            }
+
+            query = query.Where(
+                g => g.EstadoPago == estadoNormalizado);
+        }
+
+        var guardias = await query
+            .OrderByDescending(g => g.Fecha)
+            .ThenBy(g => g.EsGuardiaAdicional)
+            .ThenBy(g => g.UsuarioId)
+            .ToListAsync(ct);
+
+        var resultado = guardias
+            .Select(g => MapearGuardiaDto(g, false))
+            .ToList();
+
+        return Ok(resultado);
+    }
+
+    // ======================================================
+    // GET /api/guardias/{id}
+    // CONSULTA INDIVIDUAL
+    // ======================================================
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<GuardiaDto>>
+        ObtenerPorId(
+            int id,
+            CancellationToken ct)
+    {
+        await ValidarAccesoDepartamentoSistemasAsync(ct);
+
+        var guardia = await db.Guardias
+            .AsNoTracking()
+            .Include(g => g.Usuario)
+            .Include(g => g.Unidad)
+            .Include(g => g.Departamento)
+            .Include(g => g.Actividades)
+                .ThenInclude(a => a.TicketRelacionado)
+            .FirstOrDefaultAsync(g => g.Id == id, ct)
+            ?? throw new DomainRuleException(
+                "Guardia no encontrada.",
+                "NO_ENCONTRADO",
+                404);
+        // ======================================================
+        // ACTIVIDADES GENERALES VINCULADAS A LA GUARDIA
+        // ======================================================
+
+        var actividadesGenerales = await db.Actividades
+            .AsNoTracking()
+            .Where(a => a.GuardiaId == id)
+            .Select(a => new
+            {
+                a.Id,
+                a.Codigo,
+                a.Titulo,
+                a.Descripcion,
+                a.FechaInicio,
+                a.FechaVencimiento,
+                Estado = a.EstadoActividad != null
+                    ? a.EstadoActividad.Nombre
+                    : "Sin estado",
+                Prioridad = a.Prioridad != null
+                    ? a.Prioridad.Nombre
+                    : "Sin prioridad",
+                a.PorcentajeAvance,
+                a.EsDeGuardia,
+                a.TipoJornada
+            })
+            .ToListAsync(ct);
+
+        // ======================================================
+        // CONVERTIR AL DTO DE ACTIVIDAD GENERAL
+        // ======================================================
+
+        var actividadesDto = actividadesGenerales
+            .Select(a => new ActividadGeneralGuardiaDto(
+                Id: a.Id,
+                Codigo: a.Codigo,
+                Titulo: a.Titulo,
+                Descripcion: a.Descripcion,
+                FechaInicio: a.FechaInicio,
+                FechaVencimiento: a.FechaVencimiento,
+                EstadoActividad: a.Estado,
+                Prioridad: a.Prioridad,
+                PorcentajeAvance: a.PorcentajeAvance,
+                EsDeGuardia: a.EsDeGuardia,
+                TipoJornada: a.TipoJornada.ToString()
+            ))
+            .ToList();
+
+        // ======================================================
+        // DEVOLVER DETALLE COMPLETO
+        // ======================================================
+
+        var dto = MapearGuardiaDto(
+            guardia,
+            incluirActividades: true);
+
+        return Ok(dto with
+        {
+            ActividadesGenerales = actividadesDto
+        });
+
+
+    }
+
+    // ======================================================
+    // GET /api/guardias/mis-guardias
+    // CONSULTA DEL COLABORADOR AUTENTICADO
+    // ======================================================
+
+    [HttpGet("mis-guardias")]
+    public async Task<ActionResult<IReadOnlyList<GuardiaDto>>>
+        MisGuardias(CancellationToken ct)
+    {
+        var usuario =
+            await ValidarAccesoDepartamentoSistemasAsync(ct);
+
+        var guardias = await db.Guardias
+            .AsNoTracking()
+            .Include(g => g.Usuario)
+            .Include(g => g.Unidad)
+            .Include(g => g.Departamento)
+            .Include(g => g.Actividades)
+            .Where(g => g.UsuarioId == usuario.Id)
+            .OrderByDescending(g => g.Fecha)
+            .ToListAsync(ct);
+
+        return Ok(
+            guardias
+                .Select(g => MapearGuardiaDto(g, false))
+                .ToList());
+    }
+
+    // ======================================================
+    // POST /api/guardias
+    // REGISTRO DIARIO
+    // ======================================================
+
+    [HttpPost]
+    public async Task<ActionResult<GuardiaDto>>
+        RegistrarGuardia(
+            [FromBody] CrearGuardiaDto dto,
+            CancellationToken ct)
+    {
+        var usuario =
+            await ValidarAccesoDepartamentoSistemasAsync(ct);
+
+        if (dto.Fecha == default)
+        {
+            throw new DomainRuleException(
+                "Debes indicar una fecha válida.",
+                "FECHA_REQUERIDA",
+                400);
+        }
+
+        // --------------------------------------------------
+        // VALIDAR FECHA Y DÍA FESTIVO
+        // --------------------------------------------------
+
+        var esFinDeSemana =
+            dto.Fecha.DayOfWeek == DayOfWeek.Saturday
+            || dto.Fecha.DayOfWeek == DayOfWeek.Sunday;
+
+        var motivoFestivo =
+            dto.MotivoDiaFestivo?.Trim();
+
+        var motivoAdicional =
+            dto.MotivoGuardiaAdicional?.Trim();
+
+        if (!esFinDeSemana && !dto.EsDiaFestivo)
+        {
+            throw new DomainRuleException(
+                "Las guardias de lunes a viernes requieren "
+                + "marcar Día festivo.",
+                "DIA_FESTIVO_REQUERIDO",
+                400);
+        }
+
+        if (dto.EsDiaFestivo
+            && string.IsNullOrWhiteSpace(motivoFestivo))
+        {
+            throw new DomainRuleException(
+                "Debes proporcionar el motivo del día festivo.",
+                "MOTIVO_FESTIVO_REQUERIDO",
+                400);
+        }
+
+        if (dto.EsGuardiaAdicional
+            && string.IsNullOrWhiteSpace(motivoAdicional))
+        {
+            throw new DomainRuleException(
+                "Debes justificar la guardia adicional.",
+                "MOTIVO_ADICIONAL_REQUERIDO",
+                400);
+        }
+
+        // --------------------------------------------------
+        // VALIDAR UNIDAD
+        // --------------------------------------------------
+
+        var unidadExiste = await db.Unidades
+            .AsNoTracking()
+            .AnyAsync(u => u.Id == dto.UnidadId, ct);
+
+        if (!unidadExiste)
+        {
+            throw new DomainRuleException(
+                "La unidad seleccionada no existe.",
+                "UNIDAD_INVALIDA",
+                400);
+        }
+
+        // --------------------------------------------------
+        // TRANSACCIÓN Y CONTROL DE DUPLICADOS
+        // --------------------------------------------------
+
+        await using var transaccion =
+            await db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                ct);
+
+        try
+        {
+            var yaRegistrada = await db.Guardias
+                .AnyAsync(
+                    g => g.UsuarioId == usuario.Id
+                         && g.Fecha == dto.Fecha,
+                    ct);
+
+            if (yaRegistrada)
+            {
+                throw new DomainRuleException(
+                    "Ya tienes una guardia registrada "
+                    + "para esa fecha.",
+                    "GUARDIA_DUPLICADA",
+                    409);
+            }
+
+            var existePrincipal = await db.Guardias
+                .AnyAsync(
+                    g => g.Fecha == dto.Fecha
+                         && !g.EsGuardiaAdicional,
+                    ct);
+
+            if (existePrincipal
+                && !dto.EsGuardiaAdicional)
+            {
+                throw new DomainRuleException(
+                    "Ya existe una guardia principal "
+                    + "en esa fecha. Debes registrarla "
+                    + "como guardia adicional y justificarla.",
+                    "GUARDIA_ADICIONAL_REQUERIDA",
+                    409);
+            }
+
+            if (!existePrincipal
+                && dto.EsGuardiaAdicional)
+            {
+                throw new DomainRuleException(
+                    "No existe una guardia principal "
+                    + "en esa fecha. Registra primero "
+                    + "la guardia principal.",
+                    "GUARDIA_PRINCIPAL_REQUERIDA",
+                    400);
+            }
+
+            var ahoraUtc = DateTime.UtcNow;
+
+            // Identificador único, independiente del conteo
+            // para evitar duplicados bajo concurrencia.
+            var sufijo =
+                Guid.NewGuid().ToString("N")[..12]
+                    .ToUpperInvariant();
+
+            var folio =
+                $"GUA-{dto.Fecha:yyyyMMdd}-{sufijo}";
+
+            var guardia = new Guardia
+            {
+                Folio = folio,
+
+                UsuarioId = usuario.Id,
+                NombreUsuario = usuario.NombreCompleto,
+
+                UnidadId = dto.UnidadId,
+                DepartamentoId = usuario.DepartamentoId,
+
+                Fecha = dto.Fecha,
+
+                EsDiaFestivo = dto.EsDiaFestivo,
+                MotivoDiaFestivo = dto.EsDiaFestivo
+                    ? motivoFestivo
+                    : null,
+
+                EsGuardiaAdicional =
+                    dto.EsGuardiaAdicional,
+
+                MotivoGuardiaAdicional =
+                    dto.EsGuardiaAdicional
+                        ? motivoAdicional
+                        : null,
+
+                Estado = "REGISTRADA",
+                EstadoPago = "PENDIENTE",
+
+                MontoPago = TarifaGuardia,
+
+                FechaCreacionUtc = ahoraUtc,
+
+                // Columnas heredadas obligatorias.
+                // No se utilizan para abrir turnos.
+                FechaInicioUtc = ahoraUtc,
+                FechaFinUtc = null,
+
+                HoraInicioTurno = null,
+                HoraFinTurno = null,
+                ObservacionesEntrega = null,
+                EsGuardiaExtraordinaria = false,
+
+                FechaCierreUtc = null
+            };
+
+            db.Guardias.Add(guardia);
+
+            await db.SaveChangesAsync(ct);
+            await transaccion.CommitAsync(ct);
+
+            await db.Entry(guardia)
+                .Reference(g => g.Usuario)
+                .LoadAsync(ct);
+
+            await db.Entry(guardia)
+                .Reference(g => g.Unidad)
+                .LoadAsync(ct);
+
+            await db.Entry(guardia)
+                .Reference(g => g.Departamento)
+                .LoadAsync(ct);
+
+            var resultado =
+                MapearGuardiaDto(
+                    guardia,
+                    incluirActividades: false);
+
+            return CreatedAtAction(
+                nameof(ObtenerPorId),
+                new { id = guardia.Id },
+                resultado);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is SqlException sql
+                  && (sql.Number == 2601
+                      || sql.Number == 2627))
+        {
+            await transaccion.RollbackAsync(ct);
+
+            throw new DomainRuleException(
+                "Conflicto al registrar la guardia. "
+                + "Puede existir otra guardia para "
+                + "esa fecha o colaborador.",
+                "GUARDIA_DUPLICADA",
+                409);
+        }
+    }
+
+    // ======================================================
+    // MAPEO DE GUARDIAS
+    // ======================================================
+
+    private static GuardiaDto MapearGuardiaDto(
+        Guardia g,
+        bool incluirActividades)
+    {
+        var diaSemana = g.Fecha.DayOfWeek switch
+        {
+            DayOfWeek.Monday => "Lunes",
+            DayOfWeek.Tuesday => "Martes",
+            DayOfWeek.Wednesday => "Miércoles",
+            DayOfWeek.Thursday => "Jueves",
+            DayOfWeek.Friday => "Viernes",
+            DayOfWeek.Saturday => "Sábado",
+            DayOfWeek.Sunday => "Domingo",
+            _ => "Desconocido"
+        };
+
+        var actividades = incluirActividades
+            ? g.Actividades
+                .OrderBy(a => a.HoraInicio)
+                .Select(MapearActividadDto)
+                .ToList()
+            : null;
+
+        return new GuardiaDto(
+            Id: g.Id,
+            Folio: g.Folio,
+            UsuarioId: g.UsuarioId,
+            UsuarioNombre:
+                g.Usuario?.NombreCompleto
+                ?? g.NombreUsuario,
+            UsuarioEmail:
+                g.Usuario?.Email ?? string.Empty,
+            UnidadId: g.UnidadId,
+            UnidadNombre:
+                g.Unidad?.Nombre ?? "Sin unidad",
+            DepartamentoId: g.DepartamentoId,
+            DepartamentoNombre:
+                g.Departamento?.Nombre,
+            Fecha: g.Fecha,
+            DiaSemana: diaSemana,
+            EsDiaFestivo: g.EsDiaFestivo,
+            MotivoDiaFestivo: g.MotivoDiaFestivo,
+            EsGuardiaAdicional:
+                g.EsGuardiaAdicional,
+            MotivoGuardiaAdicional:
+                g.MotivoGuardiaAdicional,
+            Estado: g.Estado,
+            EstadoPago: g.EstadoPago,
+            MontoPago: g.MontoPago,
+            TotalActividades:
+                g.Actividades.Count,
+            FechaCreacionUtc:
+                g.FechaCreacionUtc,
+            Actividades: actividades);
+    }
+
+    // ======================================================
+    // MAPEO DE ACTIVIDADES EXISTENTES
+    // Solo lectura en esta fase.
+    // ======================================================
+
+    private static GuardiaActividadDto
+        MapearActividadDto(GuardiaActividad a)
+    {
+        return new GuardiaActividadDto(
+            Id: a.Id,
+            GuardiaId: a.GuardiaId,
+            HoraInicio: a.HoraInicio,
+            HoraFin: a.HoraFin,
+            DuracionMinutos: a.DuracionMinutos,
+            TipoActividad: a.TipoActividad,
+            Titulo: a.Titulo,
+            Descripcion: a.Descripcion,
+            Solucion: a.Solucion,
+            Estado: a.Estado,
+            TicketRelacionadoId:
+                a.TicketRelacionadoId,
+            FolioTicket:
+                a.TicketRelacionado?.Folio
+                ?? a.FolioTicketExterno,
+            RequiereSeguimientoLunes:
+                a.RequiereSeguimientoLunes,
+            DetalleSeguimiento:
+                a.DetalleSeguimiento,
+            FechaCreacionUtc:
+                a.FechaCreacionUtc);
+    }
+}
