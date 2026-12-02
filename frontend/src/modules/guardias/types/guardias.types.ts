@@ -7,6 +7,7 @@ export interface GuardiaDto {
     horaInicio?:string;
     horaFin?:string;
     idUsuario?:number | string;
+    usuarioId?:number | string;
     usuarioAsignado?:string;
         usuarioNombre?:string;
     usuarioEmail?:string;
@@ -14,6 +15,9 @@ export interface GuardiaDto {
     observaciones?:string;
     montoEstimado?:number;
     idCorte?:number | null;
+    folio?:string;
+    esGuardiaAdicional?: boolean;
+motivoGuardiaAdicional?: string | null;
 }
 export interface CreateGuardiaDto {
     titulo: string;

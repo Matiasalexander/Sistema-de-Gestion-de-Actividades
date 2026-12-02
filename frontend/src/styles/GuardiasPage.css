@@ -789,12 +789,13 @@
 
 .ga-btn-cancel {
   padding: 10px 16px;
-  background-color: #f1f5f9;
-  border: 1px solid var(--ga-border);
+  background-color: white;
+  border: 1px solid red;
   border-radius: var(--ga-radius-sm);
   cursor: pointer;
   font-weight: 600;
   font-size: 0.85rem;
+  color: red;
 }
 
 .ga-btn-submit {
@@ -973,4 +974,14 @@
   font-size: 0.82rem;
   color: var(--ga-ink-muted);
   padding: 16px 0;
+}
+
+.badge-df {
+    background: #f59f0b8e;
+    border-radius: 8px;
+    justify-content: center;
+}
+.badge-df small {
+    margin: 8px;
+   text-align: center;
 }
