@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/AuthContext";
-import { apiFetch, UsuarioLista } from "../../services/api";
+import { apiFetch, UsuarioLista, type UnidadItem } from "../../services/api";
 import "../../styles/GuardiasPage.css";
 import {
   GuardiaDto,
@@ -10,6 +10,11 @@ import {
 } from "../guardias/types/guardias.types";
 
 export const GuardiasPage: React.FC = () => {
+  //componente para obtener unidades
+  const { data: unidades = [], isLoading: cargandoUnidades } = useQuery<UnidadItem[]>({
+  queryKey: ["unidades"],
+  queryFn: () => apiFetch<UnidadItem[]>("/api/unidades"),
+});
   //ESTADO PARA LA NUEVA ACTIVIDAD DENTO DEL MODAL DE DETALLE
   const [nuevaActividadTexto, setNuevaActividadTexto] = useState("");
   //VINCULAR ACTIVIDAD A LA GUARDIA ABIERTA
@@ -55,6 +60,8 @@ export const GuardiasPage: React.FC = () => {
     queryKey: ["directorio"],
     queryFn: () => apiFetch<UsuarioLista[]>("/api/usuarios/directorio"),
   });
+  //estados de la actividad
+
   // Estados de vista y control
   const [vistaActiva, setVistaActiva] = useState<
     "calendario" | "todas" | "mis-guardias"
@@ -71,24 +78,25 @@ export const GuardiasPage: React.FC = () => {
   // Formulario nueva guardia
   const [nuevoForm, setNuevoForm] = useState<{
     titulo: string;
-    ubicacion: string;
+    unidadId: number;
     fecha: string;
     horaInicio: string;
     horaFin: string;
     usuarioId: number;
+
     observaciones: string;
     esDiaFestivo: boolean;
     motivoDiaFestivo: string;
   }>({
     titulo: "",
-    ubicacion: "",
+    unidadId: unidadActivaId || 0,
     fecha: new Date().toISOString().slice(0, 10),
     horaInicio: "08:00",
     horaFin: "16:00",
     usuarioId: directorio[0]?.id || 1,
     observaciones: "",
     esDiaFestivo: false,
-    motivoDiaFestivo: "",
+    motivoDiaFestivo: ""
   });
 
   const esDiaLaboral = useMemo(()=>{
@@ -117,34 +125,35 @@ export const GuardiasPage: React.FC = () => {
   // Mutación para creación de guardia (POST /api/guardias)
   const crearGuardiaMutation = useMutation({
     mutationFn: (form: typeof nuevoForm) => {
-     const payload: CreateGuardiaDto = {
+const payload: CreateGuardiaDto = {
   titulo: form.titulo,
-  ubicacion: form.ubicacion,
+  ubicacion: "",
   fecha: form.fecha,
   horaInicio: `${form.horaInicio}:00`,
   horaFin: `${form.horaFin}:00`,
   usuarioId: Number(form.usuarioId),
-  unidadId: Number(unidadActivaId || 1),
+  unidadId: Number(form.unidadId),
   observaciones: form.observaciones,
-
-  // Datos de día festivo
   esDiaFestivo: form.esDiaFestivo,
   motivoDiaFestivo: form.esDiaFestivo
     ? form.motivoDiaFestivo.trim()
     : null,
+    
 };
 
       return apiFetch<GuardiaDto>("/api/guardias", {
         method: "POST",
         body: JSON.stringify(payload),
       });
+      
     },
+    
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["guardias"] });
       setModalCrearAbierto(false);
       setNuevoForm({
         titulo: "",
-        ubicacion: "",
+        unidadId: unidadActivaId || 0,
         fecha: new Date().toISOString().slice(0, 10),
         horaInicio: "08:00",
         horaFin: "16:00",
@@ -154,6 +163,7 @@ export const GuardiasPage: React.FC = () => {
         motivoDiaFestivo: ""
       });
     },
+    
     onError: (err: any) => {
       console.error("Detalle del error 400:", err);
       alert(err.message || "Error al guardar la guardia");
@@ -638,16 +648,32 @@ export const GuardiasPage: React.FC = () => {
               </div>
 
               <div className="ga-form-field">
-                <label>Ubicación / Sector</label>
-                <input
-                  required
-                  placeholder="Ej. Torre Central A - Planta Baja"
-                  value={nuevoForm.ubicacion}
-                  onChange={(e) =>
-                    setNuevoForm({ ...nuevoForm, ubicacion: e.target.value })
-                  }
-                />
-              </div>
+  <label>Unidad de negocio</label>
+
+  <select
+    required
+    value={nuevoForm.unidadId}
+    disabled={cargandoUnidades}
+    onChange={(e) =>
+      setNuevoForm({
+        ...nuevoForm,
+        unidadId: Number(e.target.value)
+      })
+    }
+  >
+    <option value={0}>
+      {cargandoUnidades ? "Cargando unidades..." : "Selecciona una unidad"}
+    </option>
+
+    {unidades
+      .filter((unidad) => unidad.activa)
+      .map((unidad) => (
+        <option key={unidad.id} value={unidad.id}>
+          {unidad.nombre}
+        </option>
+      ))}
+  </select>
+</div>
 
               <div className="ga-form-row">
                 <div className="ga-form-field">
@@ -842,7 +868,7 @@ export const GuardiasPage: React.FC = () => {
 <div className="ga-activities-section">
   <div className="ga-activities-header">
     <h4>
-      🛠️ Actividades generales vinculadas (
+      🛠️ Actividades realizadas (
       {guardiaDetalle.actividadesGenerales?.length || 0}
       )
     </h4>

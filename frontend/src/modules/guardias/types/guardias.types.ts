@@ -17,13 +17,12 @@ export interface GuardiaDto {
 }
 export interface CreateGuardiaDto {
     titulo: string;
+    unidadId: number;
     ubicacion: string;
     fecha: string;
     horaInicio?: string;
     horaFin?: string;
     usuarioId: number;
-
-    unidadId: number;
     observaciones?: string;
     //guardias en día festivo
    esDiaFestivo: boolean;
