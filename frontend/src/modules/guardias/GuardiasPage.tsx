@@ -10,6 +10,14 @@ import {
 } from "../guardias/types/guardias.types";
 import ModalGuardiaAdicional from "./components/ModalGuardiaAdicional";
 
+const formatearFechaLocal = (fecha: Date): string => {
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+
+  return `${anio}-${mes}-${dia}`;
+};
+
 export const GuardiasPage: React.FC = () => {
   //componente para obtener unidades
   const { data: unidades = [], isLoading: cargandoUnidades } = useQuery<
@@ -274,10 +282,13 @@ const handleSubmitCrear = (e: React.FormEvent) => {
 };
 
   // Filtrado de guardias para el día seleccionado en el calendario
-  const guardiasDelDia = useMemo(() => {
-    const fechaFiltroStr = fechaSeleccionada.toISOString().slice(0, 10);
-    return guardias.filter((g) => g.fecha === fechaFiltroStr);
-  }, [guardias, fechaSeleccionada]);
+const guardiasDelDia = useMemo(() => {
+  const fechaFiltroStr = formatearFechaLocal(fechaSeleccionada);
+
+  return guardias.filter(
+    (g) => g.fecha?.slice(0, 10) === fechaFiltroStr
+  );
+}, [guardias, fechaSeleccionada]);
 
   // Filtrado por buscador
   const guardiasFiltradas = useMemo(() => {
@@ -448,10 +459,22 @@ const handleSubmitCrear = (e: React.FormEvent) => {
 
                 <div className="ga-calendar-grid">
                   {generarDiasCalendario().map((item, idx) => {
-                    const diaDateStr = `${mesActual.getFullYear()}-${String(mesActual.getMonth() + 1).padStart(2, "0")}-${String(item.dia).padStart(2, "0")}`;
-                    const tieneGuardia = guardias.some(
-                      (g) => g.fecha === diaDateStr,
-                    );
+  // Construir la fecha real de la celda,
+  // incluyendo los días de meses anteriores y siguientes.
+  const fechaCelda = new Date(
+    mesActual.getFullYear(),
+    mesActual.getMonth() + item.mesOffset,
+    item.dia
+  );
+
+  const diaDateStr = formatearFechaLocal(fechaCelda);
+
+  // Obtener todas las guardias correspondientes a ese día.
+  const guardiasDeLaCelda = guardias.filter(
+    (g) => g.fecha?.slice(0, 10) === diaDateStr
+  );
+
+  const tieneGuardia = guardiasDeLaCelda.length > 0;
                     const esHoy =
                       item.actual &&
                       item.dia === fechaSeleccionada.getDate() &&
@@ -475,8 +498,32 @@ const handleSubmitCrear = (e: React.FormEvent) => {
                       >
                         <span>{item.dia}</span>
                         {tieneGuardia && (
-                          <span className="ga-event-indicator" />
-                        )}
+  <div className="ga-calendar-guardias">
+    {guardiasDeLaCelda.slice(0, 2).map((guardia) => (
+      <span
+        key={guardia.id}
+        className={`ga-calendar-guardia ${
+          guardia.esGuardiaAdicional
+            ? "ga-calendar-guardia-adicional"
+            : "ga-calendar-guardia-principal"
+        }`}
+        title={
+          guardia.esGuardiaAdicional
+            ? `${guardia.usuarioNombre} - Guardia adicional`
+            : `${guardia.usuarioNombre} - Guardia principal`
+        }
+      >
+        {guardia.usuarioNombre || "Sin nombre"}
+      </span>
+    ))}
+
+    {guardiasDeLaCelda.length > 2 && (
+      <span className="ga-calendar-mas">
+        +{guardiasDeLaCelda.length - 2} más
+      </span>
+    )}
+  </div>
+)}
                       </div>
                     );
                   })}
@@ -569,7 +616,7 @@ const handleSubmitCrear = (e: React.FormEvent) => {
                         onClick={() => handleVerDetalle(g.id)}
                       >
                         <div className="ga-app-time">
-                          {g.horaInicio || "08:00"}
+                          {g.fecha}
                         </div>
                         <div className="ga-app-content">
                           <div className="ga-app-title">{g.titulo}</div>
