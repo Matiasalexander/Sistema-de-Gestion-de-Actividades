@@ -130,3 +130,30 @@ public record GuardarGuardiaActividadDto(
 
     string? DetalleSeguimiento
 );
+
+//DTOS PARA LA VISTA PREVIA DE CORTES DE GUARDIA
+public record GuardiaCortePreviewDto(
+    DateOnly FechaInicio,
+    DateOnly FechaFin,
+    int TotalGuardias,
+    int TotalColaboradores,
+    decimal MontoTotal,
+    IReadOnlyList<GuardiaCorteColaboradorPreviewDto> Colaboradores
+); //RESUMEN GENERAL DEL CORTE A PAGAR
+public record GuardiaCorteColaboradorPreviewDto(
+    int UsuarioId,
+    string UsuarioNombre,
+    string UsuarioEmail,
+    int TotalGuardias,
+    decimal MontoTotal,
+    IReadOnlyList<GuardiaCorteGuardiaPreviewDto> Guardias
+); //AGRUPA LAS GUARDIAS E IMPORTES DE CADA COLABORADOR
+public record GuardiaCorteGuardiaPreviewDto(
+    int GuardiaId,
+    string Folio,
+    DateOnly Fecha,
+    string UnidadNombre,
+    bool EsGuardiaAdicional,
+    decimal MontoPago
+); //DETALLE PREVIEW DE CADA GUARDIA
+//UNO DEPENDE DEL OTRO NO ELIMINAR

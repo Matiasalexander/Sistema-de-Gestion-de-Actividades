@@ -17,6 +17,7 @@ import { ConfiguracionPage } from "../modules/configuracion/ConfiguracionPage";
 import { ChatPage } from "../modules/chat/ChatPage";
 import {GuardiasPage} from "../modules/guardias/GuardiasPage";
 import { esColaboradorSistemas } from "../auth/AuthContext";
+import { CortesGuardiaPage } from "../modules/guardias/CortesGuardiaPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -87,6 +88,16 @@ const ProtectedRoutes: React.FC = () => {
               <Navigate to="/" replace />
             )
           }
+        />
+        <Route
+        path="/guardias/cortes"
+        element={
+          esColaboradorSistemas(usuario) ? (
+            <CortesGuardiaPage/>
+          ) : (
+            <Navigate to ="/" replace/>
+          )
+        }
         />
         <Route path="/chat" element={<ChatPage />} />
         <Route
