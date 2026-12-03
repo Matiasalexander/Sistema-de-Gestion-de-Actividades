@@ -157,3 +157,20 @@ public record GuardiaCorteGuardiaPreviewDto(
     decimal MontoPago
 ); //DETALLE PREVIEW DE CADA GUARDIA
 //UNO DEPENDE DEL OTRO NO ELIMINAR
+
+public record CrearGuardiaCorteDto(
+    DateOnly FechaInicio,
+    DateOnly FechaFin,
+    string? Observaciones
+);
+public record GuardiaCorteCreadoDto(
+    int Id,
+    string Folio,
+    DateOnly FechaInicio,
+    DateOnly FechaFin,
+    string Estado,
+    int TotalGuardias,
+    int TotalColaboradores,
+    decimal MontoTotal,
+    DateTime FechaCreacionUtc
+);

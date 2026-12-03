@@ -32,7 +32,7 @@ public class GuardiaCorteDetalle
 
     // Estado individual
     // SOLICITADO, PAGADO
-    public string EstadoPago { get; set; } = "SOLICITADO";
+    public string EstadoPago { get; set; } = "PENDIENTE";
 
     // Confirmación exclusiva del colaborador
     public bool PagoConfirmado { get; set; }
