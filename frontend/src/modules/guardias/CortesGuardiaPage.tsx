@@ -90,31 +90,36 @@ export const CortesGuardiaPage: React.FC = () => {
 
   const [fechaInicio, setFechaInicio] = useState("");
   const [fechaFin, setFechaFin] = useState("");
-const [corteSeleccionadoId, setCorteSeleccionadoId] =
-  useState<number | null>(null);
+
+  const [guardiasSeleccionadas, setGuardiasSeleccionadas] = useState<
+    Set<number>
+  >(new Set());
+  const [corteSeleccionadoId, setCorteSeleccionadoId] = useState<number | null>(
+    null,
+  );
+
   const {
-  data: historialCortes,
-  isLoading: cargandoHistorial,
-  isError: errorHistorial,
-  error: detalleErrorHistorial,
-} = useQuery<GuardiaCorteHistorialDto[]>({
-  queryKey: ["guardias-cortes"],
-  queryFn: () =>
-    apiFetch<GuardiaCorteHistorialDto[]>("/api/guardias/cortes"),
-});
-const {
-  data: detalleCorte,
-  isLoading: cargandoDetalle,
-  isError: errorDetalle,
-  error: errorDetalleCorte,
-} = useQuery<GuardiaCorteDetalleDto>({
-  queryKey: ["guardias-corte-detalle", corteSeleccionadoId],
-  queryFn: () =>
-    apiFetch<GuardiaCorteDetalleDto>(
-      `/api/guardias/cortes/${corteSeleccionadoId}`
-    ),
-  enabled: corteSeleccionadoId !== null,
-});
+    data: historialCortes,
+    isLoading: cargandoHistorial,
+    isError: errorHistorial,
+    error: detalleErrorHistorial,
+  } = useQuery<GuardiaCorteHistorialDto[]>({
+    queryKey: ["guardias-cortes"],
+    queryFn: () => apiFetch<GuardiaCorteHistorialDto[]>("/api/guardias/cortes"),
+  });
+  const {
+    data: detalleCorte,
+    isLoading: cargandoDetalle,
+    isError: errorDetalle,
+    error: errorDetalleCorte,
+  } = useQuery<GuardiaCorteDetalleDto>({
+    queryKey: ["guardias-corte-detalle", corteSeleccionadoId],
+    queryFn: () =>
+      apiFetch<GuardiaCorteDetalleDto>(
+        `/api/guardias/cortes/${corteSeleccionadoId}`,
+      ),
+    enabled: corteSeleccionadoId !== null,
+  });
   const fechasValidas =
     fechaInicio !== "" && fechaFin !== "" && fechaInicio <= fechaFin;
 
@@ -145,6 +150,31 @@ const {
       ? error.message
       : "No fue posible consultar la vista previa del corte.";
 
+
+      const alternarGuardia = (guardiaId: number) => {
+  setGuardiasSeleccionadas((actuales) => {
+    const nuevas = new Set(actuales);
+
+    if (nuevas.has(guardiaId)) {
+      nuevas.delete(guardiaId);
+    } else {
+      nuevas.add(guardiaId);
+    }
+
+    return nuevas;
+  });
+};
+
+const totalGuardiasSeleccionadas = guardiasSeleccionadas.size;
+
+const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
+  (total, colaborador) =>
+    total +
+    colaborador.guardias
+      .filter((guardia) => guardiasSeleccionadas.has(guardia.guardiaId))
+      .reduce((subtotal, guardia) => subtotal + guardia.montoPago, 0),
+  0
+) ?? 0;
   return (
     <div className="ga-layout">
       <main className="ga-main">
@@ -322,6 +352,7 @@ const {
                                 <table className="ga-table ga-table-inner">
                                   <thead>
                                     <tr>
+                                        <th>Incluir</th>
                                       <th>Fecha</th>
                                       <th>Tipo</th>
                                       <th>Importe</th>
@@ -329,21 +360,25 @@ const {
                                   </thead>
 
                                   <tbody>
-                                    {colaborador.guardias.map((guardia) => (
-                                      <tr key={guardia.guardiaId}>
-                                        <td>{formatearFecha(guardia.fecha)}</td>
+{colaborador.guardias.map((guardia) => (
+  <tr key={guardia.guardiaId}>
+    <td>
+      <input
+        type="checkbox"
+        checked={guardiasSeleccionadas.has(guardia.guardiaId)}
+        onChange={() => alternarGuardia(guardia.guardiaId)}
+      />
+    </td>
 
-                                        <td>
-                                          {guardia.esGuardiaAdicional
-                                            ? "Adicional"
-                                            : "Ordinaria"}
-                                        </td>
+    <td>{formatearFecha(guardia.fecha)}</td>
 
-                                        <td>
-                                          {formatearMoneda(guardia.montoPago)}
-                                        </td>
-                                      </tr>
-                                    ))}
+    <td>
+      {guardia.esGuardiaAdicional ? "Adicional" : "Ordinaria"}
+    </td>
+
+    <td>{formatearMoneda(guardia.montoPago)}</td>
+  </tr>
+))}
                                   </tbody>
                                 </table>
                               </div>
@@ -363,108 +398,104 @@ const {
         {/* HISTORIAL DE CORTES */}
         {/* ========================================= */}
 
-    <section className="ga-card">
-  <div className="ga-card-header">
-    <h2>Historial de cortes</h2>
-  </div>
+        <section className="ga-card">
+          <div className="ga-card-header">
+            <h2>Historial de cortes</h2>
+          </div>
 
-  {cargandoHistorial && (
-    <p>Consultando historial de cortes...</p>
-  )}
+          {cargandoHistorial && <p>Consultando historial de cortes...</p>}
 
-  {errorHistorial && (
-    <p className="ga-error-message">
-      {detalleErrorHistorial instanceof Error
-        ? detalleErrorHistorial.message
-        : "No fue posible consultar el historial."}
-    </p>
-  )}
+          {errorHistorial && (
+            <p className="ga-error-message">
+              {detalleErrorHistorial instanceof Error
+                ? detalleErrorHistorial.message
+                : "No fue posible consultar el historial."}
+            </p>
+          )}
 
-  {!cargandoHistorial &&
-    !errorHistorial &&
-    (!historialCortes || historialCortes.length === 0) && (
-      <p>No existen cortes registrados.</p>
-    )}
+          {!cargandoHistorial &&
+            !errorHistorial &&
+            (!historialCortes || historialCortes.length === 0) && (
+              <p>No existen cortes registrados.</p>
+            )}
 
-  {historialCortes && historialCortes.length > 0 && (
-    <div className="ga-table-container">
-      <table className="ga-table">
-        <thead>
-          <tr>
-            <th>Folio</th>
-            <th>Periodo</th>
-            <th>Guardias</th>
-            <th>Colaboradores</th>
-            <th>Monto total</th>
-            <th>Estado</th>
-            <th>Creación</th>
-            <th>Acciones</th>
-          </tr>
-        </thead>
+          {historialCortes && historialCortes.length > 0 && (
+            <div className="ga-table-container">
+              <table className="ga-table">
+                <thead>
+                  <tr>
+                    <th>Folio</th>
+                    <th>Periodo</th>
+                    <th>Guardias</th>
+                    <th>Colaboradores</th>
+                    <th>Monto total</th>
+                    <th>Estado</th>
+                    <th>Creación</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
 
-        <tbody>
-          {historialCortes.map((corte) => (
-            <tr key={corte.id}>
-              <td>
-                <strong>{corte.folio}</strong>
-              </td>
+                <tbody>
+                  {historialCortes.map((corte) => (
+                    <tr key={corte.id}>
+                      <td>
+                        <strong>{corte.folio}</strong>
+                      </td>
 
-              <td>
-                {formatearFecha(corte.fechaInicio)}
-                {" al "}
-                {formatearFecha(corte.fechaFin)}
-              </td>
+                      <td>
+                        {formatearFecha(corte.fechaInicio)}
+                        {" al "}
+                        {formatearFecha(corte.fechaFin)}
+                      </td>
 
-              <td>{corte.totalGuardias}</td>
+                      <td>{corte.totalGuardias}</td>
 
-              <td>{corte.totalColaboradores}</td>
+                      <td>{corte.totalColaboradores}</td>
 
-              <td>
-                <strong>{formatearMoneda(corte.montoTotal)}</strong>
-              </td>
+                      <td>
+                        <strong>{formatearMoneda(corte.montoTotal)}</strong>
+                      </td>
 
-              <td>
-                <strong>{corte.estado}</strong>
-              </td>
+                      <td>
+                        <strong>{corte.estado}</strong>
+                      </td>
 
-              <td>
-                {new Date(corte.fechaCreacionUtc).toLocaleDateString(
-                  "es-MX"
-                )}
-              </td>
-              <td>
-  <button
-    type="button"
-    className="ga-btn-table"
-    onClick={() => setCorteSeleccionadoId(corte.id)}
-  >
-    Ver detalle
-  </button>
-</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )}
-</section>
+                      <td>
+                        {new Date(corte.fechaCreacionUtc).toLocaleDateString(
+                          "es-MX",
+                        )}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="ga-btn-table"
+                          onClick={() => setCorteSeleccionadoId(corte.id)}
+                        >
+                          Ver detalle
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       </main>
       {corteSeleccionadoId !== null && (
-  <CorteDetalleModal
-    detalle={detalleCorte}
-    cargando={cargandoDetalle}
-    error={
-      errorDetalle
-        ? errorDetalleCorte instanceof Error
-          ? errorDetalleCorte.message
-          : "No fue posible consultar el detalle del corte."
-        : null
-    }
-    onClose={() => setCorteSeleccionadoId(null)}
-  />
-)}
+        <CorteDetalleModal
+          detalle={detalleCorte}
+          cargando={cargandoDetalle}
+          error={
+            errorDetalle
+              ? errorDetalleCorte instanceof Error
+                ? errorDetalleCorte.message
+                : "No fue posible consultar el detalle del corte."
+              : null
+          }
+          onClose={() => setCorteSeleccionadoId(null)}
+        />
+      )}
     </div>
-    
   );
-  
 };
