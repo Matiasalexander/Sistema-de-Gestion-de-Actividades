@@ -264,6 +264,129 @@ public class GuardiasController(
 
     }
 
+    //HELPER VALIDAR SOLO ADMIN Y SUPERADMIN
+    private async Task<Usuario> ValidarAccesoAdministracionCortesAsync(CancellationToken ct)
+    {
+        var userId = currentUser.UsuarioId;
+        var usuario = await db.Usuarios
+            .Include(u=>u.UsuarioRoles)
+            .ThenInclude(ur=>ur.Rol)
+            .FirstOrDefaultAsync(
+                u=>u.Id==userId && u.Activo,
+                ct
+            );
+            if (usuario is null)
+        {
+            throw new DomainRuleException(
+                "Usuario no encontrado/usuario inactivo",
+                "Usuario no autenticado", 401
+            );
+        }
+      var esAdministrador = usuario.UsuarioRoles.Any(ur =>
+    ur.Rol.Codigo == "ADMINISTRADOR"
+);
+        if (!esAdministrador)
+        {
+            throw new DomainRuleException(
+                "No tienes permisos para administrar cortes de guardia",
+                "SIN_PERMISOS",
+                403
+            );
+        }
+        return usuario;
+    }
+    //ENDPOINT DE VISTA PREVIA
+    // ======================================================
+// GET /api/guardias/cortes/preview
+// VISTA PREVIA DE CORTE DE GUARDIAS
+// ======================================================
+
+[HttpGet("cortes/preview")]
+public async Task<ActionResult<GuardiaCortePreviewDto>>
+    ObtenerVistaPreviaCorte(
+        [FromQuery] DateOnly fechaInicio,
+        [FromQuery] DateOnly fechaFin,
+        CancellationToken ct)
+{
+    await ValidarAccesoAdministracionCortesAsync(ct);
+
+    if (fechaInicio == default || fechaFin == default)
+    {
+        throw new DomainRuleException(
+            "Debes proporcionar ambas fechas del periodo.",
+            "FECHAS_REQUERIDAS",
+            400
+        );
+    }
+
+    if (fechaInicio > fechaFin)
+    {
+        throw new DomainRuleException(
+            "La fecha inicial no puede ser posterior a la fecha final.",
+            "RANGO_INVALIDO",
+            400
+        );
+    }
+
+    var guardias = await db.Guardias
+        .AsNoTracking()
+        .Where(g =>
+            g.Fecha >= fechaInicio &&
+            g.Fecha <= fechaFin &&
+            g.Estado == "REGISTRADA" &&
+            g.EstadoPago == "PENDIENTE" &&
+            !db.GuardiasCorteDetalles.Any(d =>
+                d.GuardiaId == g.Id
+            )
+        )
+        .Include(g => g.Usuario)
+        .Include(g => g.Unidad)
+        .OrderBy(g => g.UsuarioId)
+        .ThenBy(g => g.Fecha)
+        .ToListAsync(ct);
+
+    var colaboradores = guardias
+        .GroupBy(g => g.UsuarioId)
+        .Select(grupo =>
+        {
+            var primeraGuardia = grupo.First();
+
+            return new GuardiaCorteColaboradorPreviewDto(
+                UsuarioId: grupo.Key,
+                UsuarioNombre:
+                    primeraGuardia.Usuario?.NombreCompleto
+                    ?? primeraGuardia.NombreUsuario,
+                UsuarioEmail:
+                    primeraGuardia.Usuario?.Email
+                    ?? string.Empty,
+                TotalGuardias: grupo.Count(),
+                MontoTotal: grupo.Sum(g => g.MontoPago),
+                Guardias: grupo.Select(g =>
+                    new GuardiaCorteGuardiaPreviewDto(
+                        GuardiaId: g.Id,
+                        Folio: g.Folio,
+                        Fecha: g.Fecha,
+                        UnidadNombre:
+                            g.Unidad?.Nombre ?? "Sin unidad",
+                        EsGuardiaAdicional: g.EsGuardiaAdicional,
+                        MontoPago: g.MontoPago
+                    )
+                ).ToList()
+            );
+        })
+        .ToList();
+
+    var resultado = new GuardiaCortePreviewDto(
+        FechaInicio: fechaInicio,
+        FechaFin: fechaFin,
+        TotalGuardias: guardias.Count,
+        TotalColaboradores: colaboradores.Count,
+        MontoTotal: guardias.Sum(g => g.MontoPago),
+        Colaboradores: colaboradores
+    );
+
+    return Ok(resultado);
+}
     // ======================================================
     // GET /api/guardias/mis-guardias
     // CONSULTA DEL COLABORADOR AUTENTICADO
