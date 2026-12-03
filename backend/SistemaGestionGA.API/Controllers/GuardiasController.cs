@@ -391,9 +391,12 @@ public async Task<ActionResult<GuardiaCortePreviewDto>>
 
     return Ok(resultado);
 }
+
 // ======================================================
 // POST /api/guardias/cortes
 // GENERAR CORTE EN BORRADOR
+// Incluye automáticamente todas las guardias elegibles
+// del periodo seleccionado.
 // ======================================================
 
 [HttpPost("cortes")]
@@ -451,8 +454,9 @@ public async Task<ActionResult<GuardiaCorteCreadoDto>>
 
     try
     {
-        // Consultamos nuevamente las guardias.
-        // No confiamos en la vista previa del frontend.
+        // --------------------------------------------------
+        // CONSULTAR TODAS LAS GUARDIAS ELEGIBLES
+        // --------------------------------------------------
 
         var guardias = await db.Guardias
             .AsNoTracking()
@@ -469,14 +473,22 @@ public async Task<ActionResult<GuardiaCorteCreadoDto>>
             .ThenBy(g => g.Fecha)
             .ToListAsync(ct);
 
+        // --------------------------------------------------
+        // VALIDAR QUE EXISTAN GUARDIAS
+        // --------------------------------------------------
+
         if (guardias.Count == 0)
         {
             throw new DomainRuleException(
-                "No existen guardias pendientes disponibles "
-                + "para generar el corte.",
+                "No existen guardias elegibles para generar "
+                + "un corte durante el periodo seleccionado.",
                 "SIN_GUARDIAS_DISPONIBLES",
-                409);
+                400);
         }
+
+        // --------------------------------------------------
+        // GENERAR FOLIO
+        // --------------------------------------------------
 
         var ahoraUtc = DateTime.UtcNow;
 
@@ -488,7 +500,7 @@ public async Task<ActionResult<GuardiaCorteCreadoDto>>
             $"COR-{ahoraUtc:yyyyMMdd}-{sufijo}";
 
         // --------------------------------------------------
-        // CREAR CORTE
+        // CREAR CORTE Y DETALLES
         // --------------------------------------------------
 
         var corte = new GuardiaCorte
@@ -502,7 +514,6 @@ public async Task<ActionResult<GuardiaCorteCreadoDto>>
             Estado = "BORRADOR",
 
             FechaCreacionUtc = ahoraUtc,
-
             FechaEnvioUtc = null,
             DestinatariosCorreo = null,
 
@@ -532,7 +543,7 @@ public async Task<ActionResult<GuardiaCorteCreadoDto>>
         await transaccion.CommitAsync(ct);
 
         // --------------------------------------------------
-        // CONSTRUIR RESPUESTA
+        // RESPUESTA
         // --------------------------------------------------
 
         var resultado = new GuardiaCorteCreadoDto(
@@ -548,7 +559,7 @@ public async Task<ActionResult<GuardiaCorteCreadoDto>>
             FechaCreacionUtc: corte.FechaCreacionUtc
         );
 
-      return StatusCode(201, resultado);
+        return StatusCode(201, resultado);
     }
     catch (DbUpdateException ex)
         when (ex.InnerException is SqlException sql &&

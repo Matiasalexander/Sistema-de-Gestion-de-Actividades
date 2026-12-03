@@ -1,11 +1,20 @@
+
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { apiFetch } from "../../services/api";
 import {
   CorteDetalleModal,
   type GuardiaCorteDetalleDto,
 } from "./components/CorteDetalleModal";
+
+// ======================================================
+// DTOs
+// ======================================================
 
 interface GuardiaCorteGuardiaPreviewDto {
   guardiaId: number;
@@ -47,26 +56,27 @@ interface GuardiaCorteHistorialDto {
   montoTotal: number;
 }
 
-interface GuardiaCorteGuardiaDetalleDto {
-  guardiaId: number;
-  folio: string;
-  fecha: string;
-  unidadNombre: string;
-  esGuardiaAdicional: boolean;
-  montoSolicitado: number;
-  estadoPago: string;
-  pagoConfirmado: boolean;
-  fechaConfirmacionUtc: string | null;
+interface CrearGuardiaCorteDto {
+  fechaInicio: string;
+  fechaFin: string;
+  observaciones: string | null;
 }
 
-interface GuardiaCorteColaboradorDetalleDto {
-  usuarioId: number;
-  usuarioNombre: string;
-  usuarioEmail: string;
+interface GuardiaCorteCreadoDto {
+  id: number;
+  folio: string;
+  fechaInicio: string;
+  fechaFin: string;
+  estado: string;
   totalGuardias: number;
+  totalColaboradores: number;
   montoTotal: number;
-  guardias: GuardiaCorteGuardiaDetalleDto[];
+  fechaCreacionUtc: string;
 }
+
+// ======================================================
+// UTILIDADES
+// ======================================================
 
 const formatearMoneda = (monto: number): string => {
   return new Intl.NumberFormat("es-MX", {
@@ -85,18 +95,36 @@ const formatearFecha = (fecha: string): string => {
   });
 };
 
+// ======================================================
+// COMPONENTE PRINCIPAL
+// ======================================================
+
 export const CortesGuardiaPage: React.FC = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [fechaInicio, setFechaInicio] = useState("");
   const [fechaFin, setFechaFin] = useState("");
 
-  const [guardiasSeleccionadas, setGuardiasSeleccionadas] = useState<
-    Set<number>
-  >(new Set());
-  const [corteSeleccionadoId, setCorteSeleccionadoId] = useState<number | null>(
-    null,
-  );
+  const [corteSeleccionadoId, setCorteSeleccionadoId] =
+    useState<number | null>(null);
+
+  const [mensajeExito, setMensajeExito] = useState<string | null>(null);
+  const [mensajeErrorCreacion, setMensajeErrorCreacion] =
+    useState<string | null>(null);
+
+  // ======================================================
+  // VALIDACIÓN DE FECHAS
+  // ======================================================
+
+  const fechasValidas =
+    fechaInicio !== "" &&
+    fechaFin !== "" &&
+    fechaInicio <= fechaFin;
+
+  // ======================================================
+  // HISTORIAL DE CORTES
+  // ======================================================
 
   const {
     data: historialCortes,
@@ -105,8 +133,14 @@ export const CortesGuardiaPage: React.FC = () => {
     error: detalleErrorHistorial,
   } = useQuery<GuardiaCorteHistorialDto[]>({
     queryKey: ["guardias-cortes"],
-    queryFn: () => apiFetch<GuardiaCorteHistorialDto[]>("/api/guardias/cortes"),
+    queryFn: () =>
+      apiFetch<GuardiaCorteHistorialDto[]>("/api/guardias/cortes"),
   });
+
+  // ======================================================
+  // DETALLE DE CORTE
+  // ======================================================
+
   const {
     data: detalleCorte,
     isLoading: cargandoDetalle,
@@ -116,12 +150,14 @@ export const CortesGuardiaPage: React.FC = () => {
     queryKey: ["guardias-corte-detalle", corteSeleccionadoId],
     queryFn: () =>
       apiFetch<GuardiaCorteDetalleDto>(
-        `/api/guardias/cortes/${corteSeleccionadoId}`,
+        `/api/guardias/cortes/${corteSeleccionadoId}`
       ),
     enabled: corteSeleccionadoId !== null,
   });
-  const fechasValidas =
-    fechaInicio !== "" && fechaFin !== "" && fechaInicio <= fechaFin;
+
+  // ======================================================
+  // VISTA PREVIA
+  // ======================================================
 
   const {
     data: vistaPrevia,
@@ -133,55 +169,110 @@ export const CortesGuardiaPage: React.FC = () => {
     queryKey: ["guardias-corte-preview", fechaInicio, fechaFin],
     queryFn: () =>
       apiFetch<GuardiaCortePreviewDto>(
-        `/api/guardias/cortes/preview?fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`,
+        `/api/guardias/cortes/preview?fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`
       ),
     enabled: false,
     retry: 1,
   });
-
-  const consultarVistaPrevia = async () => {
-    if (!fechasValidas) return;
-
-    await refetch();
-  };
 
   const mensajeError =
     error instanceof Error
       ? error.message
       : "No fue posible consultar la vista previa del corte.";
 
+  // ======================================================
+  // CREAR CORTE
+  // ======================================================
 
-      const alternarGuardia = (guardiaId: number) => {
-  setGuardiasSeleccionadas((actuales) => {
-    const nuevas = new Set(actuales);
+  const crearCorteMutation = useMutation<
+    GuardiaCorteCreadoDto,
+    Error,
+    CrearGuardiaCorteDto
+  >({
+    mutationFn: (payload) =>
+      apiFetch<GuardiaCorteCreadoDto>(
+        "/api/guardias/cortes",
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }
+      ),
 
-    if (nuevas.has(guardiaId)) {
-      nuevas.delete(guardiaId);
-    } else {
-      nuevas.add(guardiaId);
+    onSuccess: async (resultado) => {
+      setMensajeExito(
+        `Corte ${resultado.folio} generado correctamente.`
+      );
+
+      setMensajeErrorCreacion(null);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["guardias-cortes"],
+      });
+
+      await refetch();
+    },
+
+    onError: (error) => {
+      setMensajeErrorCreacion(error.message);
+      setMensajeExito(null);
+    },
+  });
+
+  // ======================================================
+  // CONSULTAR VISTA PREVIA
+  // ======================================================
+
+  const consultarVistaPrevia = async () => {
+    if (!fechasValidas) return;
+
+    setMensajeExito(null);
+    setMensajeErrorCreacion(null);
+
+    await refetch();
+  };
+
+  // ======================================================
+  // GENERAR CORTE
+  // ======================================================
+
+  const generarCorte = () => {
+    if (!fechasValidas || !vistaPrevia) return;
+
+    if (vistaPrevia.totalGuardias === 0) {
+      setMensajeErrorCreacion(
+        "No existen guardias elegibles para generar el corte."
+      );
+      return;
     }
 
-    return nuevas;
-  });
-};
+    setMensajeExito(null);
+    setMensajeErrorCreacion(null);
 
-const totalGuardiasSeleccionadas = guardiasSeleccionadas.size;
+    const payload: CrearGuardiaCorteDto = {
+      fechaInicio,
+      fechaFin,
+      observaciones: null,
+    };
 
-const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
-  (total, colaborador) =>
-    total +
-    colaborador.guardias
-      .filter((guardia) => guardiasSeleccionadas.has(guardia.guardiaId))
-      .reduce((subtotal, guardia) => subtotal + guardia.montoPago, 0),
-  0
-) ?? 0;
+    crearCorteMutation.mutate(payload);
+  };
+
+  // ======================================================
+  // RENDER
+  // ======================================================
+
   return (
     <div className="ga-layout">
       <main className="ga-main">
+
+        {/* ENCABEZADO */}
+
         <header className="ga-topbar">
           <div className="ga-topbar-title">
             <h1>Cortes de Guardia</h1>
-            <p>Consulta, genera y administra las solicitudes de pago.</p>
+            <p>
+              Consulta, genera y administra las solicitudes de pago.
+            </p>
           </div>
 
           <div className="ga-topbar-actions">
@@ -195,9 +286,7 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
           </div>
         </header>
 
-        {/* ========================================= */}
         {/* GENERAR NUEVO CORTE */}
-        {/* ========================================= */}
 
         <section className="ga-card">
           <div className="ga-card-header">
@@ -205,8 +294,8 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
           </div>
 
           <p>
-            Selecciona un periodo para consultar las guardias pendientes de
-            incluir en un corte.
+            Selecciona un periodo para consultar las guardias pendientes
+            de incluir en un corte.
           </p>
 
           <div className="ga-form-grid">
@@ -246,18 +335,20 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
               onClick={consultarVistaPrevia}
               disabled={!fechasValidas || isFetching}
             >
-              {isFetching ? "Consultando..." : "Consultar vista previa"}
+              {isFetching
+                ? "Consultando..."
+                : "Consultar vista previa"}
             </button>
           </div>
         </section>
 
-        {/* ========================================= */}
         {/* ESTADO DE CONSULTA */}
-        {/* ========================================= */}
 
         {isFetching && (
           <section className="ga-card">
-            <p>Consultando guardias pendientes del periodo seleccionado...</p>
+            <p>
+              Consultando guardias pendientes del periodo seleccionado...
+            </p>
           </section>
         )}
 
@@ -268,12 +359,12 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
           </section>
         )}
 
-        {/* ========================================= */}
         {/* RESULTADOS DE VISTA PREVIA */}
-        {/* ========================================= */}
 
         {vistaPrevia && !isFetching && (
           <>
+            {/* RESUMEN DEL PERIODO */}
+
             <section className="ga-card">
               <div className="ga-card-header">
                 <h2>Resumen del periodo</h2>
@@ -281,8 +372,13 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
 
               <p>
                 Periodo del{" "}
-                <strong>{formatearFecha(vistaPrevia.fechaInicio)}</strong> al{" "}
-                <strong>{formatearFecha(vistaPrevia.fechaFin)}</strong>
+                <strong>
+                  {formatearFecha(vistaPrevia.fechaInicio)}
+                </strong>{" "}
+                al{" "}
+                <strong>
+                  {formatearFecha(vistaPrevia.fechaFin)}
+                </strong>
               </p>
 
               <div className="ga-stats-grid">
@@ -298,10 +394,14 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
 
                 <div className="ga-stat-card">
                   <span>Monto total</span>
-                  <strong>{formatearMoneda(vistaPrevia.montoTotal)}</strong>
+                  <strong>
+                    {formatearMoneda(vistaPrevia.montoTotal)}
+                  </strong>
                 </div>
               </div>
             </section>
+
+            {/* DESGLOSE POR COLABORADOR */}
 
             <section className="ga-card">
               <div className="ga-card-header">
@@ -310,8 +410,8 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
 
               {vistaPrevia.colaboradores.length === 0 ? (
                 <p>
-                  No existen guardias pendientes de incluir en un corte durante
-                  este periodo.
+                  No existen guardias pendientes de incluir en un corte
+                  durante este periodo.
                 </p>
               ) : (
                 <div className="ga-table-container">
@@ -330,10 +430,14 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
                         <React.Fragment key={colaborador.usuarioId}>
                           <tr>
                             <td>
-                              <strong>{colaborador.usuarioNombre}</strong>
+                              <strong>
+                                {colaborador.usuarioNombre}
+                              </strong>
                             </td>
 
-                            <td>{colaborador.usuarioEmail || "Sin correo"}</td>
+                            <td>
+                              {colaborador.usuarioEmail || "Sin correo"}
+                            </td>
 
                             <td>{colaborador.totalGuardias}</td>
 
@@ -352,7 +456,6 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
                                 <table className="ga-table ga-table-inner">
                                   <thead>
                                     <tr>
-                                        <th>Incluir</th>
                                       <th>Fecha</th>
                                       <th>Tipo</th>
                                       <th>Importe</th>
@@ -360,25 +463,23 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
                                   </thead>
 
                                   <tbody>
-{colaborador.guardias.map((guardia) => (
-  <tr key={guardia.guardiaId}>
-    <td>
-      <input
-        type="checkbox"
-        checked={guardiasSeleccionadas.has(guardia.guardiaId)}
-        onChange={() => alternarGuardia(guardia.guardiaId)}
-      />
-    </td>
+                                    {colaborador.guardias.map((guardia) => (
+                                      <tr key={guardia.guardiaId}>
+                                        <td>
+                                          {formatearFecha(guardia.fecha)}
+                                        </td>
 
-    <td>{formatearFecha(guardia.fecha)}</td>
+                                        <td>
+                                          {guardia.esGuardiaAdicional
+                                            ? "Adicional"
+                                            : "Ordinaria"}
+                                        </td>
 
-    <td>
-      {guardia.esGuardiaAdicional ? "Adicional" : "Ordinaria"}
-    </td>
-
-    <td>{formatearMoneda(guardia.montoPago)}</td>
-  </tr>
-))}
+                                        <td>
+                                          {formatearMoneda(guardia.montoPago)}
+                                        </td>
+                                      </tr>
+                                    ))}
                                   </tbody>
                                 </table>
                               </div>
@@ -391,19 +492,67 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
                 </div>
               )}
             </section>
+
+            {/* GENERAR CORTE */}
+
+            <section className="ga-card">
+              <div className="ga-card-header">
+                <h2>Generar corte</h2>
+              </div>
+
+              <div className="ga-stats-grid">
+                <div className="ga-stat-card">
+                  <span>Total de guardias</span>
+                  <strong>{vistaPrevia.totalGuardias}</strong>
+                </div>
+
+                <div className="ga-stat-card">
+                  <span>Importe del corte</span>
+                  <strong>
+                    {formatearMoneda(vistaPrevia.montoTotal)}
+                  </strong>
+                </div>
+              </div>
+
+              {mensajeErrorCreacion && (
+                <p className="ga-error-message">
+                  {mensajeErrorCreacion}
+                </p>
+              )}
+
+              {mensajeExito && (
+                <p>{mensajeExito}</p>
+              )}
+
+              <div className="ga-topbar-actions">
+                <button
+                  type="button"
+                  className="ga-btn-primary"
+                  onClick={generarCorte}
+                  disabled={
+                    vistaPrevia.totalGuardias === 0 ||
+                    crearCorteMutation.isPending
+                  }
+                >
+                  {crearCorteMutation.isPending
+                    ? "Generando corte..."
+                    : "Generar corte"}
+                </button>
+              </div>
+            </section>
           </>
         )}
 
-        {/* ========================================= */}
         {/* HISTORIAL DE CORTES */}
-        {/* ========================================= */}
 
         <section className="ga-card">
           <div className="ga-card-header">
             <h2>Historial de cortes</h2>
           </div>
 
-          {cargandoHistorial && <p>Consultando historial de cortes...</p>}
+          {cargandoHistorial && (
+            <p>Consultando historial de cortes...</p>
+          )}
 
           {errorHistorial && (
             <p className="ga-error-message">
@@ -453,7 +602,9 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
                       <td>{corte.totalColaboradores}</td>
 
                       <td>
-                        <strong>{formatearMoneda(corte.montoTotal)}</strong>
+                        <strong>
+                          {formatearMoneda(corte.montoTotal)}
+                        </strong>
                       </td>
 
                       <td>
@@ -461,15 +612,18 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
                       </td>
 
                       <td>
-                        {new Date(corte.fechaCreacionUtc).toLocaleDateString(
-                          "es-MX",
-                        )}
+                        {new Date(
+                          corte.fechaCreacionUtc
+                        ).toLocaleDateString("es-MX")}
                       </td>
+
                       <td>
                         <button
                           type="button"
                           className="ga-btn-table"
-                          onClick={() => setCorteSeleccionadoId(corte.id)}
+                          onClick={() =>
+                            setCorteSeleccionadoId(corte.id)
+                          }
                         >
                           Ver detalle
                         </button>
@@ -482,6 +636,9 @@ const montoSeleccionado = vistaPrevia?.colaboradores.reduce(
           )}
         </section>
       </main>
+
+      {/* MODAL DE DETALLE */}
+
       {corteSeleccionadoId !== null && (
         <CorteDetalleModal
           detalle={detalleCorte}
