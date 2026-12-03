@@ -2,6 +2,10 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../services/api";
+import {
+  CorteDetalleModal,
+  type GuardiaCorteDetalleDto,
+} from "./components/CorteDetalleModal";
 
 interface GuardiaCorteGuardiaPreviewDto {
   guardiaId: number;
@@ -30,6 +34,40 @@ interface GuardiaCortePreviewDto {
   colaboradores: GuardiaCorteColaboradorPreviewDto[];
 }
 
+interface GuardiaCorteHistorialDto {
+  id: number;
+  folio: string;
+  fechaInicio: string;
+  fechaFin: string;
+  estado: string;
+  fechaCreacionUtc: string;
+  fechaEnvioUtc: string | null;
+  totalGuardias: number;
+  totalColaboradores: number;
+  montoTotal: number;
+}
+
+interface GuardiaCorteGuardiaDetalleDto {
+  guardiaId: number;
+  folio: string;
+  fecha: string;
+  unidadNombre: string;
+  esGuardiaAdicional: boolean;
+  montoSolicitado: number;
+  estadoPago: string;
+  pagoConfirmado: boolean;
+  fechaConfirmacionUtc: string | null;
+}
+
+interface GuardiaCorteColaboradorDetalleDto {
+  usuarioId: number;
+  usuarioNombre: string;
+  usuarioEmail: string;
+  totalGuardias: number;
+  montoTotal: number;
+  guardias: GuardiaCorteGuardiaDetalleDto[];
+}
+
 const formatearMoneda = (monto: number): string => {
   return new Intl.NumberFormat("es-MX", {
     style: "currency",
@@ -52,7 +90,31 @@ export const CortesGuardiaPage: React.FC = () => {
 
   const [fechaInicio, setFechaInicio] = useState("");
   const [fechaFin, setFechaFin] = useState("");
-
+const [corteSeleccionadoId, setCorteSeleccionadoId] =
+  useState<number | null>(null);
+  const {
+  data: historialCortes,
+  isLoading: cargandoHistorial,
+  isError: errorHistorial,
+  error: detalleErrorHistorial,
+} = useQuery<GuardiaCorteHistorialDto[]>({
+  queryKey: ["guardias-cortes"],
+  queryFn: () =>
+    apiFetch<GuardiaCorteHistorialDto[]>("/api/guardias/cortes"),
+});
+const {
+  data: detalleCorte,
+  isLoading: cargandoDetalle,
+  isError: errorDetalle,
+  error: errorDetalleCorte,
+} = useQuery<GuardiaCorteDetalleDto>({
+  queryKey: ["guardias-corte-detalle", corteSeleccionadoId],
+  queryFn: () =>
+    apiFetch<GuardiaCorteDetalleDto>(
+      `/api/guardias/cortes/${corteSeleccionadoId}`
+    ),
+  enabled: corteSeleccionadoId !== null,
+});
   const fechasValidas =
     fechaInicio !== "" && fechaFin !== "" && fechaInicio <= fechaFin;
 
@@ -301,14 +363,108 @@ export const CortesGuardiaPage: React.FC = () => {
         {/* HISTORIAL DE CORTES */}
         {/* ========================================= */}
 
-        <section className="ga-card">
-          <div className="ga-card-header">
-            <h2>Historial de cortes</h2>
-          </div>
+    <section className="ga-card">
+  <div className="ga-card-header">
+    <h2>Historial de cortes</h2>
+  </div>
 
-          <p>Aquí aparecerán los cortes generados y sus estados.</p>
-        </section>
-      </main>
+  {cargandoHistorial && (
+    <p>Consultando historial de cortes...</p>
+  )}
+
+  {errorHistorial && (
+    <p className="ga-error-message">
+      {detalleErrorHistorial instanceof Error
+        ? detalleErrorHistorial.message
+        : "No fue posible consultar el historial."}
+    </p>
+  )}
+
+  {!cargandoHistorial &&
+    !errorHistorial &&
+    (!historialCortes || historialCortes.length === 0) && (
+      <p>No existen cortes registrados.</p>
+    )}
+
+  {historialCortes && historialCortes.length > 0 && (
+    <div className="ga-table-container">
+      <table className="ga-table">
+        <thead>
+          <tr>
+            <th>Folio</th>
+            <th>Periodo</th>
+            <th>Guardias</th>
+            <th>Colaboradores</th>
+            <th>Monto total</th>
+            <th>Estado</th>
+            <th>Creación</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {historialCortes.map((corte) => (
+            <tr key={corte.id}>
+              <td>
+                <strong>{corte.folio}</strong>
+              </td>
+
+              <td>
+                {formatearFecha(corte.fechaInicio)}
+                {" al "}
+                {formatearFecha(corte.fechaFin)}
+              </td>
+
+              <td>{corte.totalGuardias}</td>
+
+              <td>{corte.totalColaboradores}</td>
+
+              <td>
+                <strong>{formatearMoneda(corte.montoTotal)}</strong>
+              </td>
+
+              <td>
+                <strong>{corte.estado}</strong>
+              </td>
+
+              <td>
+                {new Date(corte.fechaCreacionUtc).toLocaleDateString(
+                  "es-MX"
+                )}
+              </td>
+              <td>
+  <button
+    type="button"
+    className="ga-btn-table"
+    onClick={() => setCorteSeleccionadoId(corte.id)}
+  >
+    Ver detalle
+  </button>
+</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
+  )}
+</section>
+      </main>
+      {corteSeleccionadoId !== null && (
+  <CorteDetalleModal
+    detalle={detalleCorte}
+    cargando={cargandoDetalle}
+    error={
+      errorDetalle
+        ? errorDetalleCorte instanceof Error
+          ? errorDetalleCorte.message
+          : "No fue posible consultar el detalle del corte."
+        : null
+    }
+    onClose={() => setCorteSeleccionadoId(null)}
+  />
+)}
+    </div>
+    
   );
+  
 };

@@ -282,8 +282,12 @@ public class GuardiasController(
                 "Usuario no autenticado", 401
             );
         }
-      var esAdministrador = usuario.UsuarioRoles.Any(ur =>
-    ur.Rol.Codigo == "ADMINISTRADOR"
+var esAdministrador = usuario.UsuarioRoles.Any(ur =>
+    ur.Rol != null &&
+    (
+        ur.Rol.Codigo == "ADMINISTRADOR" ||
+        ur.Rol.Codigo == "SUPER_ADMIN"
+    )
 );
         if (!esAdministrador)
         {
@@ -558,6 +562,125 @@ public async Task<ActionResult<GuardiaCorteCreadoDto>>
             "GUARDIAS_YA_INCLUIDAS",
             409);
     }
+}
+
+    // ======================================================
+    // GET /api/guardias/cortes
+    // HISTORIAL DE CORTES
+    // ======================================================
+
+    [HttpGet("cortes")]
+    public async Task<ActionResult<IReadOnlyList<GuardiaCorteHistorialDto>>>
+        ListarCortes(CancellationToken ct)
+    {
+        await ValidarAccesoAdministracionCortesAsync(ct);
+
+var cortes = await db.GuardiasCortes
+    .AsNoTracking()
+    .OrderByDescending(c => c.FechaCreacionUtc)
+    .Select(c => new GuardiaCorteHistorialDto(
+        c.Id,
+        c.Folio,
+        c.FechaInicio,
+        c.FechaFin,
+        c.Estado,
+        c.FechaCreacionUtc,
+        c.FechaEnvioUtc,
+        c.Detalles.Count(),
+        c.Detalles
+            .Select(d => d.UsuarioId)
+            .Distinct()
+            .Count(),
+        c.Detalles
+            .Sum(d => d.MontoSolicitado)
+    ))
+    .ToListAsync(ct);
+
+return Ok(cortes);
+    }
+
+// ======================================================
+// GET /api/guardias/cortes/{id}
+// DETALLE DE UN CORTE
+// ======================================================
+
+[HttpGet("cortes/{id:int}")]
+public async Task<ActionResult<GuardiaCorteDetalleDto>>
+    ObtenerDetalleCorte(int id, CancellationToken ct)
+{
+    await ValidarAccesoAdministracionCortesAsync(ct);
+
+    var corte = await db.GuardiasCortes
+        .AsNoTracking()
+        .Include(c => c.GeneradoPorUsuario)
+        .Include(c => c.Detalles)
+            .ThenInclude(d => d.Usuario)
+        .Include(c => c.Detalles)
+            .ThenInclude(d => d.Guardia)
+                .ThenInclude(g => g!.Unidad)
+        .FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    if (corte is null)
+        return NotFound(new
+        {
+            codigo = "CORTE_NO_ENCONTRADO",
+            mensaje = "No se encontró el corte solicitado."
+        });
+
+    var colaboradores = corte.Detalles
+        .GroupBy(d => d.UsuarioId)
+        .Select(grupo =>
+        {
+            var detalles = grupo
+                .OrderBy(d => d.Guardia!.Fecha)
+                .ToList();
+
+            var primerDetalle = detalles.First();
+
+            var guardias = detalles.Select(d =>
+                new GuardiaCorteGuardiaDetalleDto(
+                    d.GuardiaId,
+                    d.Guardia!.Folio,
+                    d.Guardia.Fecha,
+                    d.Guardia.Unidad?.Nombre ?? "Sin unidad",
+                    d.Guardia.EsGuardiaAdicional,
+                    d.MontoSolicitado,
+                    d.EstadoPago,
+                    d.PagoConfirmado,
+                    d.FechaConfirmacionUtc
+                )
+            ).ToList();
+
+            return new GuardiaCorteColaboradorDetalleDto(
+                grupo.Key,
+                primerDetalle.Usuario?.NombreCompleto ?? "Sin nombre",
+                primerDetalle.Usuario?.Email ?? "",
+                detalles.Count,
+                detalles.Sum(d => d.MontoSolicitado),
+                guardias
+            );
+        })
+        .OrderBy(c => c.UsuarioNombre)
+        .ToList();
+
+    var resultado = new GuardiaCorteDetalleDto(
+        corte.Id,
+        corte.Folio,
+        corte.FechaInicio,
+        corte.FechaFin,
+        corte.Estado,
+        corte.FechaCreacionUtc,
+        corte.FechaEnvioUtc,
+        corte.DestinatariosCorreo,
+        corte.Observaciones,
+        corte.GeneradoPorUsuario?.NombreCompleto ?? "Sin registro",
+        corte.Detalles.Count,
+        colaboradores.Count,
+        corte.Detalles.Sum(d => d.MontoSolicitado),
+        colaboradores
+    );
+
+    return Ok(resultado);
 }
     // ======================================================
     // GET /api/guardias/mis-guardias
