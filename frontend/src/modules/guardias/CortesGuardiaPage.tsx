@@ -365,7 +365,14 @@ export const CortesGuardiaPage: React.FC = () => {
           <>
             {/* RESUMEN DEL PERIODO */}
 
+
+
+            {/* DESGLOSE POR COLABORADOR */}
+
             <section className="ga-card">
+              <div className="ga-card-header">
+                <h2>Desglose por colaborador</h2>
+              </div>
               <div className="ga-card-header">
                 <h2>Resumen del periodo</h2>
               </div>
@@ -399,15 +406,6 @@ export const CortesGuardiaPage: React.FC = () => {
                   </strong>
                 </div>
               </div>
-            </section>
-
-            {/* DESGLOSE POR COLABORADOR */}
-
-            <section className="ga-card">
-              <div className="ga-card-header">
-                <h2>Desglose por colaborador</h2>
-              </div>
-
               {vistaPrevia.colaboradores.length === 0 ? (
                 <p>
                   No existen guardias pendientes de incluir en un corte
@@ -491,11 +489,7 @@ export const CortesGuardiaPage: React.FC = () => {
                   </table>
                 </div>
               )}
-            </section>
-
-            {/* GENERAR CORTE */}
-
-            <section className="ga-card">
+                          {/* GENERAR CORTE */}
               <div className="ga-card-header">
                 <h2>Generar corte</h2>
               </div>
