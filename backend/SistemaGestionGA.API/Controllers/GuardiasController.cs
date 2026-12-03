@@ -14,6 +14,7 @@ using SistemaGestionGA.Application.Interfaces;
 using SistemaGestionGA.Domain.Entities;
 using SistemaGestionGA.Infrastructure.Persistence;
 using SistemaGestionGA.Shared.Models;
+using SistemaGestionGA.API.Services;
 
 namespace SistemaGestionGA.API.Controllers;
 
@@ -22,7 +23,8 @@ namespace SistemaGestionGA.API.Controllers;
 [Authorize]
 public class GuardiasController(
     ApplicationDbContext db,
-    ICurrentUserService currentUser) : ControllerBase
+    ICurrentUserService currentUser,
+    IGuardiaCortePdfService cortePdf) : ControllerBase
 {
     private const decimal TarifaGuardia = 750.00m;
 
@@ -693,6 +695,46 @@ public async Task<ActionResult<GuardiaCorteDetalleDto>>
 
     return Ok(resultado);
 }
+
+
+// ======================================================
+// GET /api/guardias/cortes/{id}/pdf
+// GENERAR Y DESCARGAR PDF DEL CORTE
+// ======================================================
+
+[HttpGet("cortes/{id:int}/pdf")]
+public async Task<IActionResult> DescargarPdfCorte(
+    int id,
+    CancellationToken ct)
+{
+    await ValidarAccesoAdministracionCortesAsync(ct);
+
+    var corte = await db.GuardiasCortes
+        .AsNoTracking()
+        .Include(c => c.GeneradoPorUsuario)
+        .Include(c => c.Detalles)
+            .ThenInclude(d => d.Usuario)
+        .Include(c => c.Detalles)
+            .ThenInclude(d => d.Guardia)
+                .ThenInclude(g => g!.Unidad)
+        .FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    if (corte is null)
+    {
+        throw new DomainRuleException(
+            "No se encontró el corte solicitado.",
+            "CORTE_NO_ENCONTRADO",
+            404);
+    }
+
+    var pdf = cortePdf.Generar(corte);
+
+    return File(
+        pdf,
+        "application/pdf",
+        $"Corte-{corte.Folio}.pdf");
+}
+
     // ======================================================
     // GET /api/guardias/mis-guardias
     // CONSULTA DEL COLABORADOR AUTENTICADO
