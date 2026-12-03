@@ -1,0 +1,389 @@
+
+/* ======================================================
+   CORTES DE GUARDIA
+   Identidad visual corporativa
+====================================================== */
+
+.cortes-guardia-page {
+  --corte-primary: #2457a6;
+  --corte-primary-hover: #194681;
+  --corte-text: #1e293b;
+  --corte-muted: #64748b;
+  --corte-border: #e2e8f0;
+  --corte-surface: #ffffff;
+  --corte-background: #f5f7fb;
+  --corte-success: #15803d;
+  --corte-danger: #dc2626;
+
+  color: var(--corte-text);
+}
+
+.cortes-guardia-main {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 28px 32px;
+  box-sizing: border-box;
+}
+
+.cortes-guardia-page * {
+  box-sizing: border-box;
+}
+
+/* ======================================================
+   ENCABEZADO
+====================================================== */
+
+.cortes-guardia-page .ga-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.cortes-guardia-page .ga-topbar-title h1 {
+  margin: 0;
+  color: var(--corte-text);
+  font-size: 27px;
+  font-weight: 750;
+  letter-spacing: -0.7px;
+}
+
+.cortes-guardia-page .ga-topbar-title p {
+  margin: 7px 0 0;
+  color: var(--corte-muted);
+  font-size: 14px;
+}
+
+.cortes-guardia-page .ga-topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ======================================================
+   TARJETAS Y SECCIONES
+====================================================== */
+
+.cortes-guardia-page .ga-card {
+  width: 100%;
+  margin-bottom: 22px;
+  padding: 24px;
+  background: var(--corte-surface);
+  border: 1px solid var(--corte-border);
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+}
+
+.cortes-guardia-page .ga-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cortes-guardia-page .ga-card-header h2 {
+  margin: 0;
+  color: var(--corte-text);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.cortes-guardia-page .ga-card > p {
+  color: var(--corte-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ======================================================
+   FORMULARIO DE FECHAS
+====================================================== */
+
+.cortes-guardia-page .ga-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  max-width: 700px;
+  margin: 22px 0;
+}
+
+.cortes-guardia-page .ga-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cortes-guardia-page .ga-form-group label {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.cortes-guardia-page .ga-form-group input {
+  width: 100%;
+  min-height: 43px;
+  padding: 10px 12px;
+  color: var(--corte-text);
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.cortes-guardia-page .ga-form-group input:focus {
+  border-color: var(--corte-primary);
+  box-shadow: 0 0 0 3px rgba(36, 87, 166, 0.12);
+}
+
+/* ======================================================
+   BOTONES
+====================================================== */
+
+.cortes-guardia-page .ga-btn-primary,
+.cortes-guardia-page .ga-btn-cancel,
+.cortes-guardia-page .ga-btn-table {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.cortes-guardia-page .ga-btn-primary {
+  color: #fff;
+  background: var(--corte-primary);
+  border: 1px solid var(--corte-primary);
+}
+
+.cortes-guardia-page .ga-btn-primary:hover:not(:disabled) {
+  background: var(--corte-primary-hover);
+  border-color: var(--corte-primary-hover);
+}
+
+.cortes-guardia-page .ga-btn-cancel {
+  color: #475569;
+  background: #fff;
+  border: 1px solid var(--corte-border);
+}
+
+.cortes-guardia-page .ga-btn-cancel:hover {
+  background: #f1f5f9;
+}
+
+.cortes-guardia-page .ga-btn-table {
+  min-height: 34px;
+  padding: 7px 12px;
+  color: var(--corte-primary);
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+}
+
+.cortes-guardia-page .ga-btn-table:hover {
+  background: #dbeafe;
+}
+
+.cortes-guardia-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ======================================================
+   INDICADORES Y RESUMEN
+====================================================== */
+
+.cortes-guardia-page .ga-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.cortes-guardia-page .ga-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px;
+  background: #f8fafc;
+  border: 1px solid var(--corte-border);
+  border-radius: 10px;
+}
+
+.cortes-guardia-page .ga-stat-card span {
+  color: var(--corte-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cortes-guardia-page .ga-stat-card strong {
+  color: var(--corte-text);
+  font-size: 23px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+/* ======================================================
+   TABLAS
+====================================================== */
+
+.cortes-guardia-page .ga-table-container {
+  width: 100%;
+  margin: 18px 0;
+  overflow-x: auto;
+  border: 1px solid var(--corte-border);
+  border-radius: 10px;
+}
+
+.cortes-guardia-page .ga-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.cortes-guardia-page .ga-table thead {
+  background: #f1f5f9;
+}
+
+.cortes-guardia-page .ga-table th {
+  padding: 13px 15px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cortes-guardia-page .ga-table td {
+  padding: 14px 15px;
+  color: #475569;
+  border-top: 1px solid #edf0f4;
+  vertical-align: middle;
+}
+
+.cortes-guardia-page .ga-table tbody tr:hover {
+  background: #fafcff;
+}
+
+.cortes-guardia-page .ga-table td strong {
+  color: var(--corte-text);
+}
+
+.cortes-guardia-page .ga-table-inner {
+  margin-top: 12px;
+  background: #fff;
+  border: 1px solid var(--corte-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.cortes-guardia-page .ga-table-inner th {
+  background: #f8fafc;
+}
+
+/* ======================================================
+   DETALLE DE GUARDIAS
+====================================================== */
+
+.cortes-guardia-page .ga-corte-detalle {
+  padding: 16px;
+  background: #f8fafc;
+  border: 1px solid var(--corte-border);
+  border-radius: 10px;
+}
+
+.cortes-guardia-page .ga-corte-detalle > strong {
+  color: #334155;
+  font-size: 12px;
+}
+
+/* ======================================================
+   MENSAJES
+====================================================== */
+
+.cortes-guardia-page .ga-error-message {
+  padding: 12px 14px;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.cortes-guardia-page .ga-card > p:not(.ga-error-message) {
+  line-height: 1.6;
+}
+
+/* ======================================================
+   RESPONSIVE
+====================================================== */
+
+@media (max-width: 900px) {
+  .cortes-guardia-main {
+    padding: 22px 20px;
+  }
+
+  .cortes-guardia-page .ga-table {
+    min-width: 750px;
+  }
+}
+
+@media (max-width: 600px) {
+  .cortes-guardia-main {
+    padding: 16px 12px;
+  }
+
+  .cortes-guardia-page .ga-topbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .cortes-guardia-page .ga-topbar-title h1 {
+    font-size: 23px;
+  }
+
+  .cortes-guardia-page .ga-topbar-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .cortes-guardia-page .ga-card {
+    padding: 17px;
+    border-radius: 11px;
+  }
+
+  .cortes-guardia-page .ga-form-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .cortes-guardia-page .ga-stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cortes-guardia-page .ga-stat-card {
+    padding: 15px;
+  }
+
+  .cortes-guardia-page .ga-stat-card strong {
+    font-size: 21px;
+  }
+
+  .cortes-guardia-page .ga-topbar-actions button {
+    width: 100%;
+  }
+}

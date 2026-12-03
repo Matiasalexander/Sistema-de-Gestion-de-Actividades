@@ -103,12 +103,6 @@ export const CorteDetalleModal: React.FC<CorteDetalleModalProps> = ({
                 <h3>Información general</h3>
 
                 <div className="ga-detail-grid">
-                  <div className="ga-detail-item">
-                    <span className="ga-detail-label">Folio</span>
-                    <span className="ga-detail-value">
-                      {detalle.folio}
-                    </span>
-                  </div>
 
                   <div className="ga-detail-item">
                     <span className="ga-detail-label">Estado</span>
@@ -211,20 +205,16 @@ export const CorteDetalleModal: React.FC<CorteDetalleModalProps> = ({
                       <table className="ga-table">
                         <thead>
                           <tr>
-                            <th>Folio</th>
                             <th>Fecha</th>
                             <th>Unidad</th>
                             <th>Tipo</th>
                             <th>Importe</th>
-                            <th>Estado de pago</th>
-                            <th>Confirmación</th>
                           </tr>
                         </thead>
 
                         <tbody>
                           {colaborador.guardias.map((guardia) => (
                             <tr key={guardia.guardiaId}>
-                              <td>{guardia.folio}</td>
 
                               <td>
                                 {formatearFecha(guardia.fecha)}
@@ -244,13 +234,7 @@ export const CorteDetalleModal: React.FC<CorteDetalleModalProps> = ({
                                 )}
                               </td>
 
-                              <td>{guardia.estadoPago}</td>
 
-                              <td>
-                                {guardia.pagoConfirmado
-                                  ? "Confirmado"
-                                  : "Pendiente"}
-                              </td>
                             </tr>
                           ))}
                         </tbody>

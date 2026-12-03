@@ -12,6 +12,8 @@ import {
   type GuardiaCorteDetalleDto,
 } from "./components/CorteDetalleModal";
 
+import "../../styles/CortesGuardiaPage.css";
+
 // ======================================================
 // DTOs
 // ======================================================
@@ -262,8 +264,8 @@ export const CortesGuardiaPage: React.FC = () => {
   // ======================================================
 
   return (
-    <div className="ga-layout">
-      <main className="ga-main">
+ <div className="ga-layout cortes-guardia-page">
+  <main className="ga-main cortes-guardia-main">
 
         {/* ENCABEZADO */}
 

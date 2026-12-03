@@ -20,7 +20,7 @@ const formatearFechaLocal = (fecha: Date): string => {
 };
 
 export const GuardiasPage: React.FC = () => {
-  //hooks
+    //hooks
   const navigate = useNavigate();
   //componente para obtener unidades
   const { data: unidades = [], isLoading: cargandoUnidades } = useQuery<
@@ -76,11 +76,10 @@ export const GuardiasPage: React.FC = () => {
   });
   //estados de la actividad
 
-  //ESTADOS DE LA GUARDIA AUTORIZADA
-  const [guardiaAdicionalAutorizada, setGuardiaAdicionalAutorizada] =
-    useState(false);
+    //ESTADOS DE LA GUARDIA AUTORIZADA
+    const [guardiaAdicionalAutorizada, setGuardiaAdicionalAutorizada] = useState(false);
 
-  //modales de autorización de guardia adicional
+    //modales de autorización de guardia adicional
   const [modalGuardiaAdicional, setModalGuardiaAdicional] = useState(false);
   const [motivoGuardiaAdicional, setMotivoGuardiaAdicional] = useState("");
 
@@ -115,20 +114,20 @@ export const GuardiasPage: React.FC = () => {
     fecha: new Date().toISOString().slice(0, 10),
     horaInicio: "08:00",
     horaFin: "16:00",
-    usuarioId: usuario?.id || 0,
+   usuarioId: usuario?.id || 0,
     observaciones: "",
     esDiaFestivo: false,
     motivoDiaFestivo: "",
   });
 
   useEffect(() => {
-    if (!usuario?.id) return;
+  if (!usuario?.id) return;
 
-    setNuevoForm((prev) => ({
-      ...prev,
-      usuarioId: usuario.id,
-    }));
-  }, [usuario?.id]);
+  setNuevoForm((prev) => ({
+    ...prev,
+    usuarioId: usuario.id,
+  }));
+}, [usuario?.id]);
 
   const esDiaLaboral = useMemo(() => {
     if (!nuevoForm.fecha) return false;
@@ -154,62 +153,60 @@ export const GuardiasPage: React.FC = () => {
   });
 
   //Detectar si hay un colaborador haciendo guardia
-  const guardiaExistenteDelUsuario = useMemo(() => {
-    const fechaSeleccionada = nuevoForm.fecha;
+const guardiaExistenteDelUsuario = useMemo(() => {
+  const fechaSeleccionada = nuevoForm.fecha;
 
-    if (!fechaSeleccionada) return null;
+  if (!fechaSeleccionada) return null;
+
+  return guardias.find((guardia) => {
+    const fechaGuardia = guardia.fecha?.slice(0, 10);
 
     return (
-      guardias.find((guardia) => {
-        const fechaGuardia = guardia.fecha?.slice(0, 10);
-
-        return (
-          fechaGuardia === fechaSeleccionada &&
-          guardia.esGuardiaAdicional !== true
-        );
-      }) ?? null
+      fechaGuardia === fechaSeleccionada &&
+      guardia.esGuardiaAdicional !== true
     );
-  }, [guardias, nuevoForm.fecha]);
+  }) ?? null;
+}, [guardias, nuevoForm.fecha]);
 
   console.table(
-    guardias.map((guardia) => ({
-      id: guardia.id,
-      folio: guardia.folio,
-      usuarioId: guardia.usuarioId ?? guardia.idUsuario,
-      usuarioNombre: guardia.usuarioNombre,
-      fecha: guardia.fecha,
-      fechaNormalizada: guardia.fecha?.slice(0, 10),
-    })),
-  );
+  guardias.map((guardia) => ({
+    id: guardia.id,
+    folio: guardia.folio,
+    usuarioId: guardia.usuarioId ?? guardia.idUsuario,
+    usuarioNombre: guardia.usuarioNombre,
+    fecha: guardia.fecha,
+    fechaNormalizada: guardia.fecha?.slice(0, 10),
+  }))
+);
 
-  console.log("Fecha seleccionada:", nuevoForm.fecha);
-  console.log("Usuario seleccionado:", nuevoForm.usuarioId);
-  console.log("Guardia detectada:", guardiaExistenteDelUsuario);
+console.log("Fecha seleccionada:", nuevoForm.fecha);
+console.log("Usuario seleccionado:", nuevoForm.usuarioId);
+console.log("Guardia detectada:", guardiaExistenteDelUsuario);
   console.log("Guardia existente:", guardiaExistenteDelUsuario);
   // Mutación para creación de guardia (POST /api/guardias)
   const crearGuardiaMutation = useMutation({
     mutationFn: (form: typeof nuevoForm) => {
       const payload: CreateGuardiaDto = {
-        titulo: form.titulo,
-        ubicacion: "",
-        fecha: form.fecha,
-        horaInicio: `${form.horaInicio}:00`,
-        horaFin: `${form.horaFin}:00`,
-        usuarioId: Number(form.usuarioId),
-        unidadId: Number(form.unidadId),
-        observaciones: form.observaciones,
-        esDiaFestivo: form.esDiaFestivo,
-        motivoDiaFestivo: form.esDiaFestivo
-          ? form.motivoDiaFestivo.trim()
-          : null,
+  titulo: form.titulo,
+  ubicacion: "",
+  fecha: form.fecha,
+  horaInicio: `${form.horaInicio}:00`,
+  horaFin: `${form.horaFin}:00`,
+  usuarioId: Number(form.usuarioId),
+  unidadId: Number(form.unidadId),
+  observaciones: form.observaciones,
+  esDiaFestivo: form.esDiaFestivo,
+  motivoDiaFestivo: form.esDiaFestivo
+    ? form.motivoDiaFestivo.trim()
+    : null,
 
-        // Autorización de guardia adicional
-        esGuardiaAdicional: guardiaAdicionalAutorizada,
-        motivoGuardiaAdicional: guardiaAdicionalAutorizada
-          ? motivoGuardiaAdicional.trim()
-          : null,
-      };
-      console.log("PAYLOAD GUARDIA:", payload);
+  // Autorización de guardia adicional
+  esGuardiaAdicional: guardiaAdicionalAutorizada,
+  motivoGuardiaAdicional: guardiaAdicionalAutorizada
+    ? motivoGuardiaAdicional.trim()
+    : null,
+};
+console.log("PAYLOAD GUARDIA:", payload);
       return apiFetch<GuardiaDto>("/api/guardias", {
         method: "POST",
         body: JSON.stringify(payload),
@@ -248,48 +245,53 @@ export const GuardiasPage: React.FC = () => {
     }
   };
 
-  const handleSubmitCrear = (e: React.FormEvent) => {
-    e.preventDefault();
+const handleSubmitCrear = (e: React.FormEvent) => {
+  e.preventDefault();
 
-    // Regla de negocio: lunes a viernes requieren día festivo
-    if (esDiaLaboral && !nuevoForm.esDiaFestivo) {
-      alert("Las guardias de lunes a viernes requieren marcar Día festivo.");
-      return;
-    }
+  // Regla de negocio: lunes a viernes requieren día festivo
+  if (esDiaLaboral && !nuevoForm.esDiaFestivo) {
+    alert("Las guardias de lunes a viernes requieren marcar Día festivo.");
+    return;
+  }
 
-    // Todo día festivo requiere una justificación
-    if (nuevoForm.esDiaFestivo && !nuevoForm.motivoDiaFestivo.trim()) {
-      alert("Debes proporcionar el motivo del día festivo.");
-      return;
-    }
+  // Todo día festivo requiere una justificación
+  if (
+    nuevoForm.esDiaFestivo &&
+    !nuevoForm.motivoDiaFestivo.trim()
+  ) {
+    alert("Debes proporcionar el motivo del día festivo.");
+    return;
+  }
 
-    // Validar guardia existente y autorización
-    if (guardiaExistenteDelUsuario && !guardiaAdicionalAutorizada) {
-      setMotivoGuardiaAdicional("");
-      setModalGuardiaAdicional(true);
-      return;
-    }
+  // Validar guardia existente y autorización
+  if (guardiaExistenteDelUsuario && !guardiaAdicionalAutorizada) {
+    setMotivoGuardiaAdicional("");
+    setModalGuardiaAdicional(true);
+    return;
+  }
 
-    // Validar que exista una justificación para la guardia adicional
-    if (
-      guardiaExistenteDelUsuario &&
-      guardiaAdicionalAutorizada &&
-      !motivoGuardiaAdicional.trim()
-    ) {
-      alert("Debes proporcionar el motivo de la guardia adicional.");
-      setModalGuardiaAdicional(true);
-      return;
-    }
+  // Validar que exista una justificación para la guardia adicional
+  if (
+    guardiaExistenteDelUsuario &&
+    guardiaAdicionalAutorizada &&
+    !motivoGuardiaAdicional.trim()
+  ) {
+    alert("Debes proporcionar el motivo de la guardia adicional.");
+    setModalGuardiaAdicional(true);
+    return;
+  }
 
-    crearGuardiaMutation.mutate(nuevoForm);
-  };
+  crearGuardiaMutation.mutate(nuevoForm);
+};
 
   // Filtrado de guardias para el día seleccionado en el calendario
-  const guardiasDelDia = useMemo(() => {
-    const fechaFiltroStr = formatearFechaLocal(fechaSeleccionada);
+const guardiasDelDia = useMemo(() => {
+  const fechaFiltroStr = formatearFechaLocal(fechaSeleccionada);
 
-    return guardias.filter((g) => g.fecha?.slice(0, 10) === fechaFiltroStr);
-  }, [guardias, fechaSeleccionada]);
+  return guardias.filter(
+    (g) => g.fecha?.slice(0, 10) === fechaFiltroStr
+  );
+}, [guardias, fechaSeleccionada]);
 
   // Filtrado por buscador
   const guardiasFiltradas = useMemo(() => {
@@ -397,15 +399,13 @@ export const GuardiasPage: React.FC = () => {
               <span className="ga-badge-dot">2</span>
             </button>
 
-            {tienePermiso("actividades.crear") && (
-              <button
-                type="button"
-                className="ga-btn-primary"
-                onClick={() => setModalCrearAbierto(true)}
-              >
-                <span>+ Nueva Guardia</span>
-              </button>
-            )}
+           <button
+  type="button"
+  className="ga-btn-primary"
+  onClick={() => setModalCrearAbierto(true)}
+>
+  <span>+ Nueva Guardia</span>
+</button>
           </div>
         </header>
 
@@ -460,22 +460,22 @@ export const GuardiasPage: React.FC = () => {
 
                 <div className="ga-calendar-grid">
                   {generarDiasCalendario().map((item, idx) => {
-                    // Construir la fecha real de la celda,
-                    // incluyendo los días de meses anteriores y siguientes.
-                    const fechaCelda = new Date(
-                      mesActual.getFullYear(),
-                      mesActual.getMonth() + item.mesOffset,
-                      item.dia,
-                    );
+  // Construir la fecha real de la celda,
+  // incluyendo los días de meses anteriores y siguientes.
+  const fechaCelda = new Date(
+    mesActual.getFullYear(),
+    mesActual.getMonth() + item.mesOffset,
+    item.dia
+  );
 
-                    const diaDateStr = formatearFechaLocal(fechaCelda);
+  const diaDateStr = formatearFechaLocal(fechaCelda);
 
-                    // Obtener todas las guardias correspondientes a ese día.
-                    const guardiasDeLaCelda = guardias.filter(
-                      (g) => g.fecha?.slice(0, 10) === diaDateStr,
-                    );
+  // Obtener todas las guardias correspondientes a ese día.
+  const guardiasDeLaCelda = guardias.filter(
+    (g) => g.fecha?.slice(0, 10) === diaDateStr
+  );
 
-                    const tieneGuardia = guardiasDeLaCelda.length > 0;
+  const tieneGuardia = guardiasDeLaCelda.length > 0;
                     const esHoy =
                       item.actual &&
                       item.dia === fechaSeleccionada.getDate() &&
@@ -499,32 +499,32 @@ export const GuardiasPage: React.FC = () => {
                       >
                         <span>{item.dia}</span>
                         {tieneGuardia && (
-                          <div className="ga-calendar-guardias">
-                            {guardiasDeLaCelda.slice(0, 2).map((guardia) => (
-                              <span
-                                key={guardia.id}
-                                className={`ga-calendar-guardia ${
-                                  guardia.esGuardiaAdicional
-                                    ? "ga-calendar-guardia-adicional"
-                                    : "ga-calendar-guardia-principal"
-                                }`}
-                                title={
-                                  guardia.esGuardiaAdicional
-                                    ? `${guardia.usuarioNombre} - Guardia adicional`
-                                    : `${guardia.usuarioNombre} - Guardia principal`
-                                }
-                              >
-                                {guardia.usuarioNombre || "Sin nombre"}
-                              </span>
-                            ))}
+  <div className="ga-calendar-guardias">
+    {guardiasDeLaCelda.slice(0, 2).map((guardia) => (
+      <span
+        key={guardia.id}
+        className={`ga-calendar-guardia ${
+          guardia.esGuardiaAdicional
+            ? "ga-calendar-guardia-adicional"
+            : "ga-calendar-guardia-principal"
+        }`}
+        title={
+          guardia.esGuardiaAdicional
+            ? `${guardia.usuarioNombre} - Guardia adicional`
+            : `${guardia.usuarioNombre} - Guardia principal`
+        }
+      >
+        {guardia.usuarioNombre || "Sin nombre"}
+      </span>
+    ))}
 
-                            {guardiasDeLaCelda.length > 2 && (
-                              <span className="ga-calendar-mas">
-                                +{guardiasDeLaCelda.length - 2} más
-                              </span>
-                            )}
-                          </div>
-                        )}
+    {guardiasDeLaCelda.length > 2 && (
+      <span className="ga-calendar-mas">
+        +{guardiasDeLaCelda.length - 2} más
+      </span>
+    )}
+  </div>
+)}
                       </div>
                     );
                   })}
@@ -616,7 +616,9 @@ export const GuardiasPage: React.FC = () => {
                         className={`ga-appointment-item ga-border-${g.estado}`}
                         onClick={() => handleVerDetalle(g.id)}
                       >
-                        <div className="ga-app-time">{g.fecha}</div>
+                        <div className="ga-app-time">
+                          {g.fecha}
+                        </div>
                         <div className="ga-app-content">
                           <div className="ga-app-title">{g.titulo}</div>
                           <div className="ga-app-location">{g.ubicacion}</div>
@@ -652,13 +654,14 @@ export const GuardiasPage: React.FC = () => {
                 </div>
                 <div className="ga-quick-grid">
                   <button
-                    type="button"
-                    className="ga-quick-btn"
-                    onClick={() => setModalCrearAbierto(true)}
-                  >
-                    <div className="ga-quick-icon">👤+</div>
-                    <span>Asignar</span>
-                  </button>
+  type="button"
+  className="ga-quick-btn"
+  onClick={() => setVistaActiva("mis-guardias")}
+>
+  <div className="ga-quick-icon">👤</div>
+  <span>Mis guardias</span>
+</button>
+                 
                   <button
                     type="button"
                     className="ga-quick-btn"
@@ -667,14 +670,14 @@ export const GuardiasPage: React.FC = () => {
                     <div className="ga-quick-icon">📅+</div>
                     <span>Nueva guardia</span>
                   </button>
-                  <button
-                    type="button"
-                    className="ga-quick-btn"
-                    onClick={() => navigate("/guardias/cortes")}
-                  >
-                    <div className="ga-quick-icon">✓</div>
-                    <span>Ver cortes</span>
-                  </button>
+                 <button
+  type="button"
+  className="ga-quick-btn"
+  onClick={() => navigate("/guardias/cortes")}
+>
+  <div className="ga-quick-icon">✓</div>
+  <span>Ver cortes</span>
+</button>
                   <button type="button" className="ga-quick-btn">
                     <div className="ga-quick-icon">📄</div>
                     <span>Reporte</span>
@@ -683,15 +686,28 @@ export const GuardiasPage: React.FC = () => {
               </div>
             </div>
           </div>
+          
         ) : (
+          
           /* Vista de Listado Tabular */
           <div className="ga-card ga-full-list-card">
+            
             <div className="ga-card-header">
+               <div className="ga-topbar-actions">
+            <button
+              type="button"
+              className="ga-btn-cancel"
+              onClick={() => navigate("/guardias")}
+            >
+              ← Volver a guardias
+            </button>
+          </div>
               <h2>
                 {vistaActiva === "mis-guardias"
                   ? "Mis Guardias Asignadas"
                   : "Listado General de Guardias"}
               </h2>
+              
               <span className="ga-date-sub">
                 {guardiasFiltradas.length} registros cargados
               </span>
@@ -923,13 +939,16 @@ export const GuardiasPage: React.FC = () => {
                 </div>
                 <div className="ga-form-field">
                   <label>Colaborador asignado: </label>
-                  <select value={usuario?.id ?? ""} disabled>
-                    {usuario && (
-                      <option value={usuario.id}>
-                        {usuario.nombreCompleto}
-                      </option>
-                    )}
-                  </select>
+                  <select
+  value={usuario?.id ?? ""}
+  disabled
+>
+  {usuario && (
+    <option value={usuario.id}>
+      {usuario.nombreCompleto}
+    </option>
+  )}
+</select>
                 </div>
               </div>
 
@@ -969,24 +988,24 @@ export const GuardiasPage: React.FC = () => {
           </div>
         </div>
       )}
-      <ModalGuardiaAdicional
-        abierto={modalGuardiaAdicional}
-        guardiaExistente={guardiaExistenteDelUsuario}
-        motivo={motivoGuardiaAdicional}
-        onMotivoChange={setMotivoGuardiaAdicional}
-        onCancelar={() => {
-          setModalGuardiaAdicional(false);
-          setMotivoGuardiaAdicional("");
-          setGuardiaAdicionalAutorizada(false);
-          setModalCrearAbierto(false);
-        }}
-        onAutorizar={() => {
-          if (!motivoGuardiaAdicional.trim()) return;
+<ModalGuardiaAdicional
+  abierto={modalGuardiaAdicional}
+  guardiaExistente={guardiaExistenteDelUsuario}
+  motivo={motivoGuardiaAdicional}
+  onMotivoChange={setMotivoGuardiaAdicional}
+  onCancelar={() => {
+  setModalGuardiaAdicional(false);
+  setMotivoGuardiaAdicional("");
+  setGuardiaAdicionalAutorizada(false);
+  setModalCrearAbierto(false);
+}}
+  onAutorizar={() => {
+  if (!motivoGuardiaAdicional.trim()) return;
 
-          setGuardiaAdicionalAutorizada(true);
-          setModalGuardiaAdicional(false);
-        }}
-      />
+  setGuardiaAdicionalAutorizada(true);
+  setModalGuardiaAdicional(false);
+}}
+/>
       {/* Modal Detalle de Guardia (GET /api/guardias/{id}) */}
       {guardiaDetalle && (
         <div className="ga-modal-overlay">
