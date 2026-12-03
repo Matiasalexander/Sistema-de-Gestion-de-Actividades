@@ -1017,14 +1017,16 @@
 
 /* Guardia principal */
 .ga-calendar-guardia-principal {
-  background-color: none;
+  background-color: red;
   
   color: white;
+  margin-bottom: 4px;
 }
+
 
 /* Guardia adicional */
 .ga-calendar-guardia-adicional {
-  background-color: none;
+  background-color: red;
   color: white;
 }
 

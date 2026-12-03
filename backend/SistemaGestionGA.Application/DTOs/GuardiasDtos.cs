@@ -130,3 +130,115 @@ public record GuardarGuardiaActividadDto(
 
     string? DetalleSeguimiento
 );
+
+//DTOS PARA LA VISTA PREVIA DE CORTES DE GUARDIA
+public record GuardiaCortePreviewDto(
+    DateOnly FechaInicio,
+    DateOnly FechaFin,
+    int TotalGuardias,
+    int TotalColaboradores,
+    decimal MontoTotal,
+    IReadOnlyList<GuardiaCorteColaboradorPreviewDto> Colaboradores
+); //RESUMEN GENERAL DEL CORTE A PAGAR
+public record GuardiaCorteColaboradorPreviewDto(
+    int UsuarioId,
+    string UsuarioNombre,
+    string UsuarioEmail,
+    int TotalGuardias,
+    decimal MontoTotal,
+    IReadOnlyList<GuardiaCorteGuardiaPreviewDto> Guardias
+); //AGRUPA LAS GUARDIAS E IMPORTES DE CADA COLABORADOR
+public record GuardiaCorteGuardiaPreviewDto(
+    int GuardiaId,
+    string Folio,
+    DateOnly Fecha,
+    string UnidadNombre,
+    bool EsGuardiaAdicional,
+    decimal MontoPago
+); //DETALLE PREVIEW DE CADA GUARDIA
+//UNO DEPENDE DEL OTRO NO ELIMINAR
+
+public record CrearGuardiaCorteDto(
+    DateOnly FechaInicio,
+    DateOnly FechaFin,
+    string? Observaciones
+);
+public record GuardiaCorteCreadoDto(
+    int Id,
+    string Folio,
+    DateOnly FechaInicio,
+    DateOnly FechaFin,
+    string Estado,
+    int TotalGuardias,
+    int TotalColaboradores,
+    decimal MontoTotal,
+    DateTime FechaCreacionUtc
+);
+
+
+// =======================================================
+// HISTORIAL DE CORTES DE GUARDIA
+// =======================================================
+
+public record GuardiaCorteHistorialDto(
+    int Id,
+    string Folio,
+    DateOnly FechaInicio,
+    DateOnly FechaFin,
+    string Estado,
+    DateTime FechaCreacionUtc,
+    DateTime? FechaEnvioUtc,
+    int TotalGuardias,
+    int TotalColaboradores,
+    decimal MontoTotal
+);
+
+// =======================================================
+// DETALLE COMPLETO DE UN CORTE
+// =======================================================
+
+public record GuardiaCorteDetalleDto(
+    int Id,
+    string Folio,
+    DateOnly FechaInicio,
+    DateOnly FechaFin,
+    string Estado,
+    DateTime FechaCreacionUtc,
+    DateTime? FechaEnvioUtc,
+    string? DestinatariosCorreo,
+    string? Observaciones,
+    string GeneradoPorUsuarioNombre,
+    int TotalGuardias,
+    int TotalColaboradores,
+    decimal MontoTotal,
+    IReadOnlyList<GuardiaCorteColaboradorDetalleDto> Colaboradores
+);
+
+// =======================================================
+// DESGLOSE POR COLABORADOR
+// =======================================================
+
+public record GuardiaCorteColaboradorDetalleDto(
+    int UsuarioId,
+    string UsuarioNombre,
+    string UsuarioEmail,
+    int TotalGuardias,
+    decimal MontoTotal,
+    IReadOnlyList<GuardiaCorteGuardiaDetalleDto> Guardias
+);
+
+// =======================================================
+// DETALLE INDIVIDUAL DE GUARDIA EN UN CORTE
+// =======================================================
+
+public record GuardiaCorteGuardiaDetalleDto(
+    int GuardiaId,
+    string Folio,
+    DateOnly Fecha,
+    string UnidadNombre,
+    bool EsGuardiaAdicional,
+    decimal MontoSolicitado,
+    string EstadoPago,
+    bool PagoConfirmado,
+    DateTime? FechaConfirmacionUtc
+);

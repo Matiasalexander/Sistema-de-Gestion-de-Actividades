@@ -264,6 +264,435 @@ public class GuardiasController(
 
     }
 
+    //HELPER VALIDAR SOLO ADMIN Y SUPERADMIN
+    private async Task<Usuario> ValidarAccesoAdministracionCortesAsync(CancellationToken ct)
+    {
+        var userId = currentUser.UsuarioId;
+        var usuario = await db.Usuarios
+            .Include(u=>u.UsuarioRoles)
+            .ThenInclude(ur=>ur.Rol)
+            .FirstOrDefaultAsync(
+                u=>u.Id==userId && u.Activo,
+                ct
+            );
+            if (usuario is null)
+        {
+            throw new DomainRuleException(
+                "Usuario no encontrado/usuario inactivo",
+                "Usuario no autenticado", 401
+            );
+        }
+var esAdministrador = usuario.UsuarioRoles.Any(ur =>
+    ur.Rol != null &&
+    (
+        ur.Rol.Codigo == "ADMINISTRADOR" ||
+        ur.Rol.Codigo == "SUPER_ADMIN"
+    )
+);
+        if (!esAdministrador)
+        {
+            throw new DomainRuleException(
+                "No tienes permisos para administrar cortes de guardia",
+                "SIN_PERMISOS",
+                403
+            );
+        }
+        return usuario;
+    }
+    //ENDPOINT DE VISTA PREVIA
+    // ======================================================
+// GET /api/guardias/cortes/preview
+// VISTA PREVIA DE CORTE DE GUARDIAS
+// ======================================================
+
+[HttpGet("cortes/preview")]
+public async Task<ActionResult<GuardiaCortePreviewDto>>
+    ObtenerVistaPreviaCorte(
+        [FromQuery] DateOnly fechaInicio,
+        [FromQuery] DateOnly fechaFin,
+        CancellationToken ct)
+{
+    await ValidarAccesoAdministracionCortesAsync(ct);
+
+    if (fechaInicio == default || fechaFin == default)
+    {
+        throw new DomainRuleException(
+            "Debes proporcionar ambas fechas del periodo.",
+            "FECHAS_REQUERIDAS",
+            400
+        );
+    }
+
+    if (fechaInicio > fechaFin)
+    {
+        throw new DomainRuleException(
+            "La fecha inicial no puede ser posterior a la fecha final.",
+            "RANGO_INVALIDO",
+            400
+        );
+    }
+
+    var guardias = await db.Guardias
+        .AsNoTracking()
+        .Where(g =>
+            g.Fecha >= fechaInicio &&
+            g.Fecha <= fechaFin &&
+            g.Estado == "REGISTRADA" &&
+            g.EstadoPago == "PENDIENTE" &&
+            !db.GuardiasCorteDetalles.Any(d =>
+                d.GuardiaId == g.Id
+            )
+        )
+        .Include(g => g.Usuario)
+        .Include(g => g.Unidad)
+        .OrderBy(g => g.UsuarioId)
+        .ThenBy(g => g.Fecha)
+        .ToListAsync(ct);
+
+    var colaboradores = guardias
+        .GroupBy(g => g.UsuarioId)
+        .Select(grupo =>
+        {
+            var primeraGuardia = grupo.First();
+
+            return new GuardiaCorteColaboradorPreviewDto(
+                UsuarioId: grupo.Key,
+                UsuarioNombre:
+                    primeraGuardia.Usuario?.NombreCompleto
+                    ?? primeraGuardia.NombreUsuario,
+                UsuarioEmail:
+                    primeraGuardia.Usuario?.Email
+                    ?? string.Empty,
+                TotalGuardias: grupo.Count(),
+                MontoTotal: grupo.Sum(g => g.MontoPago),
+                Guardias: grupo.Select(g =>
+                    new GuardiaCorteGuardiaPreviewDto(
+                        GuardiaId: g.Id,
+                        Folio: g.Folio,
+                        Fecha: g.Fecha,
+                        UnidadNombre:
+                            g.Unidad?.Nombre ?? "Sin unidad",
+                        EsGuardiaAdicional: g.EsGuardiaAdicional,
+                        MontoPago: g.MontoPago
+                    )
+                ).ToList()
+            );
+        })
+        .ToList();
+
+    var resultado = new GuardiaCortePreviewDto(
+        FechaInicio: fechaInicio,
+        FechaFin: fechaFin,
+        TotalGuardias: guardias.Count,
+        TotalColaboradores: colaboradores.Count,
+        MontoTotal: guardias.Sum(g => g.MontoPago),
+        Colaboradores: colaboradores
+    );
+
+    return Ok(resultado);
+}
+
+// ======================================================
+// POST /api/guardias/cortes
+// GENERAR CORTE EN BORRADOR
+// Incluye automáticamente todas las guardias elegibles
+// del periodo seleccionado.
+// ======================================================
+
+[HttpPost("cortes")]
+public async Task<ActionResult<GuardiaCorteCreadoDto>>
+    GenerarCorte(
+        [FromBody] CrearGuardiaCorteDto dto,
+        CancellationToken ct)
+{
+    var usuario =
+        await ValidarAccesoAdministracionCortesAsync(ct);
+
+    // --------------------------------------------------
+    // VALIDAR PERIODO
+    // --------------------------------------------------
+
+    if (dto.FechaInicio == default ||
+        dto.FechaFin == default)
+    {
+        throw new DomainRuleException(
+            "Debes proporcionar ambas fechas del periodo.",
+            "FECHAS_REQUERIDAS",
+            400);
+    }
+
+    if (dto.FechaInicio > dto.FechaFin)
+    {
+        throw new DomainRuleException(
+            "La fecha inicial no puede ser posterior a la final.",
+            "RANGO_INVALIDO",
+            400);
+    }
+
+    // --------------------------------------------------
+    // VALIDAR OBSERVACIONES
+    // --------------------------------------------------
+
+    var observaciones = dto.Observaciones?.Trim();
+
+    if (observaciones?.Length > 2000)
+    {
+        throw new DomainRuleException(
+            "Las observaciones no pueden superar los 2000 caracteres.",
+            "OBSERVACIONES_INVALIDAS",
+            400);
+    }
+
+    // --------------------------------------------------
+    // TRANSACCIÓN
+    // --------------------------------------------------
+
+    await using var transaccion =
+        await db.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            ct);
+
+    try
+    {
+        // --------------------------------------------------
+        // CONSULTAR TODAS LAS GUARDIAS ELEGIBLES
+        // --------------------------------------------------
+
+        var guardias = await db.Guardias
+            .AsNoTracking()
+            .Where(g =>
+                g.Fecha >= dto.FechaInicio &&
+                g.Fecha <= dto.FechaFin &&
+                g.Estado == "REGISTRADA" &&
+                g.EstadoPago == "PENDIENTE" &&
+                !db.GuardiasCorteDetalles.Any(d =>
+                    d.GuardiaId == g.Id
+                )
+            )
+            .OrderBy(g => g.UsuarioId)
+            .ThenBy(g => g.Fecha)
+            .ToListAsync(ct);
+
+        // --------------------------------------------------
+        // VALIDAR QUE EXISTAN GUARDIAS
+        // --------------------------------------------------
+
+        if (guardias.Count == 0)
+        {
+            throw new DomainRuleException(
+                "No existen guardias elegibles para generar "
+                + "un corte durante el periodo seleccionado.",
+                "SIN_GUARDIAS_DISPONIBLES",
+                400);
+        }
+
+        // --------------------------------------------------
+        // GENERAR FOLIO
+        // --------------------------------------------------
+
+        var ahoraUtc = DateTime.UtcNow;
+
+        var sufijo =
+            Guid.NewGuid().ToString("N")[..12]
+                .ToUpperInvariant();
+
+        var folio =
+            $"COR-{ahoraUtc:yyyyMMdd}-{sufijo}";
+
+        // --------------------------------------------------
+        // CREAR CORTE Y DETALLES
+        // --------------------------------------------------
+
+        var corte = new GuardiaCorte
+        {
+            Folio = folio,
+            FechaInicio = dto.FechaInicio,
+            FechaFin = dto.FechaFin,
+
+            GeneradoPorUsuarioId = usuario.Id,
+
+            Estado = "BORRADOR",
+
+            FechaCreacionUtc = ahoraUtc,
+            FechaEnvioUtc = null,
+            DestinatariosCorreo = null,
+
+            Observaciones = observaciones,
+
+            Detalles = guardias.Select(g =>
+                new GuardiaCorteDetalle
+                {
+                    GuardiaId = g.Id,
+                    UsuarioId = g.UsuarioId,
+
+                    MontoSolicitado = g.MontoPago,
+
+                    EstadoPago = "PENDIENTE",
+                    PagoConfirmado = false,
+
+                    ConfirmadoPorUsuarioId = null,
+                    FechaConfirmacionUtc = null
+                }
+            ).ToList()
+        };
+
+        db.GuardiasCortes.Add(corte);
+
+        await db.SaveChangesAsync(ct);
+
+        await transaccion.CommitAsync(ct);
+
+        // --------------------------------------------------
+        // RESPUESTA
+        // --------------------------------------------------
+
+        var resultado = new GuardiaCorteCreadoDto(
+            Id: corte.Id,
+            Folio: corte.Folio,
+            FechaInicio: corte.FechaInicio,
+            FechaFin: corte.FechaFin,
+            Estado: corte.Estado,
+            TotalGuardias: guardias.Count,
+            TotalColaboradores:
+                guardias.Select(g => g.UsuarioId).Distinct().Count(),
+            MontoTotal: guardias.Sum(g => g.MontoPago),
+            FechaCreacionUtc: corte.FechaCreacionUtc
+        );
+
+        return StatusCode(201, resultado);
+    }
+    catch (DbUpdateException ex)
+        when (ex.InnerException is SqlException sql &&
+              (sql.Number == 2601 || sql.Number == 2627))
+    {
+        await transaccion.RollbackAsync(ct);
+
+        throw new DomainRuleException(
+            "Una o más guardias ya fueron incluidas en otro corte. "
+            + "Actualiza la vista previa e inténtalo nuevamente.",
+            "GUARDIAS_YA_INCLUIDAS",
+            409);
+    }
+}
+
+    // ======================================================
+    // GET /api/guardias/cortes
+    // HISTORIAL DE CORTES
+    // ======================================================
+
+    [HttpGet("cortes")]
+    public async Task<ActionResult<IReadOnlyList<GuardiaCorteHistorialDto>>>
+        ListarCortes(CancellationToken ct)
+    {
+        await ValidarAccesoAdministracionCortesAsync(ct);
+
+var cortes = await db.GuardiasCortes
+    .AsNoTracking()
+    .OrderByDescending(c => c.FechaCreacionUtc)
+    .Select(c => new GuardiaCorteHistorialDto(
+        c.Id,
+        c.Folio,
+        c.FechaInicio,
+        c.FechaFin,
+        c.Estado,
+        c.FechaCreacionUtc,
+        c.FechaEnvioUtc,
+        c.Detalles.Count(),
+        c.Detalles
+            .Select(d => d.UsuarioId)
+            .Distinct()
+            .Count(),
+        c.Detalles
+            .Sum(d => d.MontoSolicitado)
+    ))
+    .ToListAsync(ct);
+
+return Ok(cortes);
+    }
+
+// ======================================================
+// GET /api/guardias/cortes/{id}
+// DETALLE DE UN CORTE
+// ======================================================
+
+[HttpGet("cortes/{id:int}")]
+public async Task<ActionResult<GuardiaCorteDetalleDto>>
+    ObtenerDetalleCorte(int id, CancellationToken ct)
+{
+    await ValidarAccesoAdministracionCortesAsync(ct);
+
+    var corte = await db.GuardiasCortes
+        .AsNoTracking()
+        .Include(c => c.GeneradoPorUsuario)
+        .Include(c => c.Detalles)
+            .ThenInclude(d => d.Usuario)
+        .Include(c => c.Detalles)
+            .ThenInclude(d => d.Guardia)
+                .ThenInclude(g => g!.Unidad)
+        .FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    if (corte is null)
+        return NotFound(new
+        {
+            codigo = "CORTE_NO_ENCONTRADO",
+            mensaje = "No se encontró el corte solicitado."
+        });
+
+    var colaboradores = corte.Detalles
+        .GroupBy(d => d.UsuarioId)
+        .Select(grupo =>
+        {
+            var detalles = grupo
+                .OrderBy(d => d.Guardia!.Fecha)
+                .ToList();
+
+            var primerDetalle = detalles.First();
+
+            var guardias = detalles.Select(d =>
+                new GuardiaCorteGuardiaDetalleDto(
+                    d.GuardiaId,
+                    d.Guardia!.Folio,
+                    d.Guardia.Fecha,
+                    d.Guardia.Unidad?.Nombre ?? "Sin unidad",
+                    d.Guardia.EsGuardiaAdicional,
+                    d.MontoSolicitado,
+                    d.EstadoPago,
+                    d.PagoConfirmado,
+                    d.FechaConfirmacionUtc
+                )
+            ).ToList();
+
+            return new GuardiaCorteColaboradorDetalleDto(
+                grupo.Key,
+                primerDetalle.Usuario?.NombreCompleto ?? "Sin nombre",
+                primerDetalle.Usuario?.Email ?? "",
+                detalles.Count,
+                detalles.Sum(d => d.MontoSolicitado),
+                guardias
+            );
+        })
+        .OrderBy(c => c.UsuarioNombre)
+        .ToList();
+
+    var resultado = new GuardiaCorteDetalleDto(
+        corte.Id,
+        corte.Folio,
+        corte.FechaInicio,
+        corte.FechaFin,
+        corte.Estado,
+        corte.FechaCreacionUtc,
+        corte.FechaEnvioUtc,
+        corte.DestinatariosCorreo,
+        corte.Observaciones,
+        corte.GeneradoPorUsuario?.NombreCompleto ?? "Sin registro",
+        corte.Detalles.Count,
+        colaboradores.Count,
+        corte.Detalles.Sum(d => d.MontoSolicitado),
+        colaboradores
+    );
+
+    return Ok(resultado);
+}
     // ======================================================
     // GET /api/guardias/mis-guardias
     // CONSULTA DEL COLABORADOR AUTENTICADO

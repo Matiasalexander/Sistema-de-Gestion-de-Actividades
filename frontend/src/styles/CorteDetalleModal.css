@@ -1,0 +1,74 @@
+/* =================================================================
+   ESTILOS ESTRUCTURALES Y RESPONSIVOS
+   No se definen colores, fuentes o sombras. Solo layout.
+   ================================================================= */
+
+/* --- 1. Control del Modal --- */
+/* Asegura que el overlay cubra toda la pantalla y permita el scroll si el modal es muy alto */
+.ga-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem; /* Espacio para que el modal no toque los bordes en móvil */
+}
+
+/* El modal debe ser flexible y no exceder el tamaño de la pantalla */
+.ga-modal-card {
+  width: 100%; /* Ocupa el espacio disponible, limitado por el padding del overlay */
+  max-height: 95vh; /* Altura máxima para dejar espacio arriba y abajo */
+  display: flex;
+  flex-direction: column;
+}
+
+/* El cuerpo del modal es la única parte que debe tener scroll si el contenido es muy largo */
+.ga-modal-body {
+  overflow-y: auto;
+}
+
+/* --- 2. Rejilla de Detalles (El cambio más importante) --- */
+.ga-detail-grid {
+  display: grid;
+  gap: 1rem; /* Espacio entre los elementos de la rejilla */
+  
+  /* Por defecto (Mobile): Una sola columna */
+  grid-template-columns: 1fr;
+}
+
+/* Cuando la pantalla sea suficientemente ancha (tablets y más), cambia a 2 columnas */
+@media (min-width: 600px) {
+  .ga-detail-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* En pantallas aún más anchas (escritorio), cambia a 3 columnas */
+@media (min-width: 992px) {
+  .ga-detail-grid {
+    /* Si tienes 9 items como en el HTML, 3 columnas es ideal. 
+       Si tienes menos, puedes dejarlo en 2 o ajustarlo. */
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* --- 3. Manejo de Tablas (El segundo cambio más importante) --- */
+.ga-table-container {
+  /* Esto es crucial. Permite que la tabla se desplace horizontalmente 
+     sin romper el layout del modal en pantallas pequeñas. */
+  overflow-x: auto;
+
+  /* Añade un pequeño indicador visual de que hay más contenido, opcional */
+  -webkit-overflow-scrolling: touch; 
+}
+
+.ga-table {
+  width: 100%;
+  /* Evita que la tabla se comprima de forma extraña */
+  min-width: 600px; /* Ajusta este valor al ancho mínimo que consideres aceptable para tu tabla */
+  border-collapse: collapse; /* Asegura que los bordes se vean bien */
+}

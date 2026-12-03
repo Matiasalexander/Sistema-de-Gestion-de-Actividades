@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { apiFetch, UsuarioLista, type UnidadItem } from "../../services/api";
 import "../../styles/GuardiasPage.css";
@@ -19,6 +20,8 @@ const formatearFechaLocal = (fecha: Date): string => {
 };
 
 export const GuardiasPage: React.FC = () => {
+    //hooks
+  const navigate = useNavigate();
   //componente para obtener unidades
   const { data: unidades = [], isLoading: cargandoUnidades } = useQuery<
     UnidadItem[]
@@ -396,15 +399,13 @@ const guardiasDelDia = useMemo(() => {
               <span className="ga-badge-dot">2</span>
             </button>
 
-            {tienePermiso("actividades.crear") && (
-              <button
-                type="button"
-                className="ga-btn-primary"
-                onClick={() => setModalCrearAbierto(true)}
-              >
-                <span>+ Nueva Guardia</span>
-              </button>
-            )}
+           <button
+  type="button"
+  className="ga-btn-primary"
+  onClick={() => setModalCrearAbierto(true)}
+>
+  <span>+ Nueva Guardia</span>
+</button>
           </div>
         </header>
 
@@ -653,13 +654,14 @@ const guardiasDelDia = useMemo(() => {
                 </div>
                 <div className="ga-quick-grid">
                   <button
-                    type="button"
-                    className="ga-quick-btn"
-                    onClick={() => setModalCrearAbierto(true)}
-                  >
-                    <div className="ga-quick-icon">👤+</div>
-                    <span>Asignar</span>
-                  </button>
+  type="button"
+  className="ga-quick-btn"
+  onClick={() => setVistaActiva("mis-guardias")}
+>
+  <div className="ga-quick-icon">👤</div>
+  <span>Mis guardias</span>
+</button>
+                 
                   <button
                     type="button"
                     className="ga-quick-btn"
@@ -668,10 +670,14 @@ const guardiasDelDia = useMemo(() => {
                     <div className="ga-quick-icon">📅+</div>
                     <span>Nueva guardia</span>
                   </button>
-                  <button type="button" className="ga-quick-btn">
-                    <div className="ga-quick-icon">✓</div>
-                    <span>Ver cortes</span>
-                  </button>
+                 <button
+  type="button"
+  className="ga-quick-btn"
+  onClick={() => navigate("/guardias/cortes")}
+>
+  <div className="ga-quick-icon">✓</div>
+  <span>Ver cortes</span>
+</button>
                   <button type="button" className="ga-quick-btn">
                     <div className="ga-quick-icon">📄</div>
                     <span>Reporte</span>
@@ -680,15 +686,28 @@ const guardiasDelDia = useMemo(() => {
               </div>
             </div>
           </div>
+          
         ) : (
+          
           /* Vista de Listado Tabular */
           <div className="ga-card ga-full-list-card">
+            
             <div className="ga-card-header">
+               <div className="ga-topbar-actions">
+            <button
+              type="button"
+              className="ga-btn-cancel"
+              onClick={() => navigate("/guardias")}
+            >
+              ← Volver a guardias
+            </button>
+          </div>
               <h2>
                 {vistaActiva === "mis-guardias"
                   ? "Mis Guardias Asignadas"
                   : "Listado General de Guardias"}
               </h2>
+              
               <span className="ga-date-sub">
                 {guardiasFiltradas.length} registros cargados
               </span>
