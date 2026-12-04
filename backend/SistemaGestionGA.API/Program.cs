@@ -23,6 +23,8 @@ using SistemaGestionGA.Application.Interfaces;
 using SistemaGestionGA.Infrastructure.Persistence;
 using SistemaGestionGA.Infrastructure.Security;
 
+using SistemaGestionGA.API.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ============================================================
@@ -87,6 +89,10 @@ builder.Services.AddScoped<
     builder.Services.AddScoped<
     IGuardiaCortePdfService,
     GuardiaCortePdfService>();
+    //envio por correo
+    builder.Services.AddScoped<
+    IGuardiaCorteEmailService,
+    GuardiaCorteEmailService>();
 
 // El servicio de Guardias ahora pertenece a API.Services.
 // La interfaz continúa en Application.Interfaces.

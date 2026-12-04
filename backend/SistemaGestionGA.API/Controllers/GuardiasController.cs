@@ -24,7 +24,8 @@ namespace SistemaGestionGA.API.Controllers;
 public class GuardiasController(
     ApplicationDbContext db,
     ICurrentUserService currentUser,
-    IGuardiaCortePdfService cortePdf) : ControllerBase
+    IGuardiaCortePdfService cortePdf,
+    IGuardiaCorteEmailService corteEmail) : ControllerBase
 {
     private const decimal TarifaGuardia = 750.00m;
 
@@ -733,6 +734,79 @@ public async Task<IActionResult> DescargarPdfCorte(
         pdf,
         "application/pdf",
         $"Corte-{corte.Folio}.pdf");
+}
+
+// ======================================================
+// POST /api/guardias/cortes/{id}/enviar-correo
+// ENVIAR SOLICITUD DE PAGO A RECURSOS HUMANOS
+// ======================================================
+
+[HttpPost("cortes/{id:int}/enviar-correo")]
+public async Task<IActionResult> EnviarCortePorCorreo(
+    int id,
+    CancellationToken ct)
+{
+    await ValidarAccesoAdministracionCortesAsync(ct);
+
+    var corte = await db.GuardiasCortes
+        .Include(c => c.GeneradoPorUsuario)
+        .Include(c => c.Detalles)
+            .ThenInclude(d => d.Usuario)
+        .Include(c => c.Detalles)
+            .ThenInclude(d => d.Guardia)
+                .ThenInclude(g => g!.Unidad)
+        .FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    if (corte is null)
+    {
+        throw new DomainRuleException(
+            "No se encontró el corte solicitado.",
+            "CORTE_NO_ENCONTRADO",
+            404);
+    }
+
+    if (corte.FechaEnvioUtc.HasValue)
+    {
+        throw new DomainRuleException(
+            "Este corte ya fue enviado por correo.",
+            "CORTE_YA_ENVIADO",
+            409);
+    }
+
+    if (corte.Detalles.Count == 0)
+    {
+        throw new DomainRuleException(
+            "No se puede enviar un corte sin guardias.",
+            "CORTE_SIN_GUARDIAS",
+            400);
+    }
+
+    // Generar el documento PDF.
+    var pdf = cortePdf.Generar(corte);
+
+    // Enviar el correo con el documento adjunto.
+    // Si MailKit falla, no se actualiza el corte.
+    var destinatario = await corteEmail.EnviarAsync(
+        corte,
+        pdf,
+        ct);
+
+    // Registrar el envío exitoso.
+    corte.FechaEnvioUtc = DateTime.UtcNow;
+    corte.DestinatariosCorreo = destinatario;
+    corte.Estado = "SOLICITADO";
+
+    await db.SaveChangesAsync(ct);
+
+    return Ok(new
+    {
+        mensaje = "El corte fue enviado correctamente.",
+        id = corte.Id,
+        folio = corte.Folio,
+        estado = corte.Estado,
+        fechaEnvioUtc = corte.FechaEnvioUtc,
+        destinatariosCorreo = corte.DestinatariosCorreo
+    });
 }
 
     // ======================================================

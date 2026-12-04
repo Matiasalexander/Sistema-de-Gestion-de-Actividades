@@ -31,7 +31,6 @@ public sealed class GuardiaCortePdfService : IGuardiaCortePdfService
 
         using var documento = new PdfDocument();
 
-        documento.Info.Title = $"Corte de guardias";
         documento.Info.Subject = "Solicitud de pago de guardias";
         documento.Info.Author = "Sistema de Gestión GA";
 
@@ -208,8 +207,6 @@ public sealed class GuardiaCortePdfService : IGuardiaCortePdfService
             gfx.DrawString("Unidad", pequena, XBrushes.DarkSlateBlue, 225, y);
             gfx.DrawString("Tipo", pequena, XBrushes.DarkSlateBlue, 345, y);
             gfx.DrawString("Importe", pequena, XBrushes.DarkSlateBlue, 415, y);
-            gfx.DrawString("Pago", pequena, XBrushes.DarkSlateBlue, 500, y);
-
             y += 15;
 
             gfx.DrawLine(
@@ -265,12 +262,6 @@ public sealed class GuardiaCortePdfService : IGuardiaCortePdfService
                     415,
                     y);
 
-                gfx.DrawString(
-                    detalle.PagoConfirmado ? "Confirmado" : detalle.EstadoPago,
-                    pequena,
-                    XBrushes.Black,
-                    500,
-                    y);
 
                 y += 17;
             }
