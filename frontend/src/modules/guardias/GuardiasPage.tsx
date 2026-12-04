@@ -694,13 +694,16 @@ const guardiasDelDia = useMemo(() => {
             
             <div className="ga-card-header">
                <div className="ga-topbar-actions">
-            <button
-              type="button"
-              className="ga-btn-cancel"
-              onClick={() => navigate("/guardias")}
-            >
-              ← Volver a guardias
-            </button>
+           <button
+  type="button"
+  className="ga-btn-cancel"
+  onClick={() => {
+    setVistaActiva("calendario");
+    setBusqueda(""); // opcional: limpia el filtro de búsqueda
+  }}
+>
+  ← Volver a guardias
+</button>
           </div>
               <h2>
                 {vistaActiva === "mis-guardias"
@@ -728,7 +731,6 @@ const guardiasDelDia = useMemo(() => {
                 <table className="ga-table">
                   <thead>
                     <tr>
-                      <th>ID</th>
                       <th>Título</th>
                       <th>Ubicación / Sector</th>
                       <th>Fecha</th>
@@ -741,7 +743,6 @@ const guardiasDelDia = useMemo(() => {
                   <tbody>
                     {guardiasFiltradas.map((g) => (
                       <tr key={g.id}>
-                        <td>#{g.id}</td>
                         <td className="ga-cell-bold">{g.titulo}</td>
                         <td>{g.ubicacion}</td>
                         <td>{g.fecha}</td>

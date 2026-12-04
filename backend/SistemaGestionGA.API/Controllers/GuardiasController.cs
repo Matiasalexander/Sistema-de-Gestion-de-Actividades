@@ -514,7 +514,7 @@ public async Task<ActionResult<GuardiaCorteCreadoDto>>
 
             GeneradoPorUsuarioId = usuario.Id,
 
-            Estado = "BORRADOR",
+            Estado = "PENDIENTE",
 
             FechaCreacionUtc = ahoraUtc,
             FechaEnvioUtc = null,
