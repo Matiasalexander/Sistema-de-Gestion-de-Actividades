@@ -12,12 +12,14 @@ export interface GuardiaDto {
         usuarioNombre?:string;
     usuarioEmail?:string;
     estado: EstadoGuardia;
+    estadoPago: string;
     observaciones?:string;
     montoEstimado?:number;
     idCorte?:number | null;
     folio?:string;
     esGuardiaAdicional?: boolean;
 motivoGuardiaAdicional?: string | null;
+montoPago: number;
 }
 export interface CreateGuardiaDto {
     titulo: string;

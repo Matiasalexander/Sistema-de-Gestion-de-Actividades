@@ -792,11 +792,27 @@ public async Task<IActionResult> EnviarCortePorCorreo(
         ct);
 
     // Registrar el envío exitoso.
-    corte.FechaEnvioUtc = DateTime.UtcNow;
-    corte.DestinatariosCorreo = destinatario;
-    corte.Estado = "SOLICITADO";
+// Registrar el envío exitoso.
+var fechaSolicitudUtc = DateTime.UtcNow;
 
-    await db.SaveChangesAsync(ct);
+corte.FechaEnvioUtc = fechaSolicitudUtc;
+corte.DestinatariosCorreo = destinatario;
+corte.Estado = "SOLICITADO";
+
+// Actualizar el estado de pago de cada guardia.
+foreach (var detalle in corte.Detalles)
+{
+    detalle.EstadoPago = "SOLICITADO";
+
+    if (detalle.Guardia is not null)
+    {
+        detalle.Guardia.EstadoPago = "SOLICITADO";
+        detalle.Guardia.FechaSolicitudPagoUtc =
+            fechaSolicitudUtc;
+    }
+}
+
+await db.SaveChangesAsync(ct);
 
     return Ok(new
     {
@@ -836,6 +852,155 @@ public async Task<IActionResult> EnviarCortePorCorreo(
                 .Select(g => MapearGuardiaDto(g, false))
                 .ToList());
     }
+
+    // ======================================================
+// POST /api/guardias/{id}/confirmar-pago
+// EL COLABORADOR CONFIRMA QUE RECIBIÓ SU PAGO
+// ======================================================
+
+[HttpPost("{id:int}/confirmar-pago")]
+public async Task<IActionResult> ConfirmarPago(
+    int id,
+    CancellationToken ct)
+{
+    // --------------------------------------------------
+    // VALIDAR USUARIO AUTENTICADO
+    // --------------------------------------------------
+
+    var usuarioId = currentUser.UsuarioId
+        ?? throw new DomainRuleException(
+            "Sesión no válida.",
+            "NO_AUTENTICADO",
+            401);
+
+    var usuarioActivo = await db.Usuarios
+        .AnyAsync(
+            u => u.Id == usuarioId && u.Activo,
+            ct);
+
+    if (!usuarioActivo)
+    {
+        throw new DomainRuleException(
+            "Usuario no encontrado o inactivo.",
+            "NO_AUTENTICADO",
+            401);
+    }
+
+    // --------------------------------------------------
+    // TRANSACCIÓN
+    // --------------------------------------------------
+
+    await using var transaccion =
+        await db.Database.BeginTransactionAsync(ct);
+
+    // --------------------------------------------------
+    // BUSCAR GUARDIA DEL COLABORADOR
+    // --------------------------------------------------
+
+    var guardia = await db.Guardias
+        .FirstOrDefaultAsync(
+            g => g.Id == id && g.UsuarioId == usuarioId,
+            ct);
+
+    if (guardia is null)
+    {
+        throw new DomainRuleException(
+            "No se encontró la guardia o no te pertenece.",
+            "GUARDIA_NO_ENCONTRADA",
+            404);
+    }
+
+    // --------------------------------------------------
+    // VALIDAR ESTADO DEL PAGO
+    // --------------------------------------------------
+
+    if (guardia.EstadoPago == "PAGADO")
+    {
+        throw new DomainRuleException(
+            "Esta guardia ya tiene el pago confirmado.",
+            "PAGO_YA_CONFIRMADO",
+            409);
+    }
+
+    if (guardia.EstadoPago != "SOLICITADO")
+    {
+        throw new DomainRuleException(
+            "No puedes confirmar este pago porque todavía "
+            + "no ha sido solicitado a Recursos Humanos.",
+            "PAGO_NO_SOLICITADO",
+            409);
+    }
+
+    // --------------------------------------------------
+    // BUSCAR DETALLE DEL CORTE
+    // --------------------------------------------------
+
+    var detalle = await db.GuardiasCorteDetalles
+        .FirstOrDefaultAsync(
+            d => d.GuardiaId == id
+                 && d.UsuarioId == usuarioId,
+            ct);
+
+    if (detalle is null)
+    {
+        throw new DomainRuleException(
+            "No se encontró el registro de esta guardia "
+            + "dentro de un corte de pago.",
+            "DETALLE_CORTE_NO_ENCONTRADO",
+            409);
+    }
+
+    if (detalle.PagoConfirmado
+        || detalle.EstadoPago == "PAGADO")
+    {
+        throw new DomainRuleException(
+            "Este pago ya fue confirmado anteriormente.",
+            "PAGO_YA_CONFIRMADO",
+            409);
+    }
+
+    if (detalle.EstadoPago != "SOLICITADO")
+    {
+        throw new DomainRuleException(
+            "El detalle del corte todavía no está solicitado.",
+            "PAGO_NO_SOLICITADO",
+            409);
+    }
+
+    // --------------------------------------------------
+    // CONFIRMAR RECEPCIÓN DEL PAGO
+    // --------------------------------------------------
+
+    var fechaConfirmacionUtc = DateTime.UtcNow;
+
+    guardia.EstadoPago = "PAGADO";
+    guardia.FechaConfirmacionPagoUtc =
+        fechaConfirmacionUtc;
+
+    detalle.EstadoPago = "PAGADO";
+    detalle.PagoConfirmado = true;
+    detalle.ConfirmadoPorUsuarioId = usuarioId;
+    detalle.FechaConfirmacionUtc =
+        fechaConfirmacionUtc;
+
+    await db.SaveChangesAsync(ct);
+
+    await transaccion.CommitAsync(ct);
+
+    // --------------------------------------------------
+    // RESPUESTA
+    // --------------------------------------------------
+
+    return Ok(new
+    {
+        mensaje = "Has confirmado correctamente la recepción de tu pago.",
+        guardiaId = guardia.Id,
+        folio = guardia.Folio,
+        estadoPago = guardia.EstadoPago,
+        pagoConfirmado = detalle.PagoConfirmado,
+        fechaConfirmacionUtc
+    });
+}
 
     // ======================================================
     // POST /api/guardias
