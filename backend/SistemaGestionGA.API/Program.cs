@@ -1,7 +1,8 @@
 
 using System.Text;
 using System.Threading.RateLimiting;
-
+//fuentes de pdfsharp
+using PdfSharp.Fonts;
 using Hangfire;
 using Hangfire.MemoryStorage;
 
@@ -21,6 +22,8 @@ using SistemaGestionGA.Application.Interfaces;
 
 using SistemaGestionGA.Infrastructure.Persistence;
 using SistemaGestionGA.Infrastructure.Security;
+
+using SistemaGestionGA.API.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -80,6 +83,16 @@ builder.Services.AddScoped<SlaMonitorJob>();
 builder.Services.AddScoped<
     IPasswordRecoveryMailer,
     PasswordRecoveryMailer>();
+
+    builder.Services.AddScoped<IGuardiaCorteMailer, GuardiaCorteMailer>();
+    //Generador de pdf
+    builder.Services.AddScoped<
+    IGuardiaCortePdfService,
+    GuardiaCortePdfService>();
+    //envio por correo
+    builder.Services.AddScoped<
+    IGuardiaCorteEmailService,
+    GuardiaCorteEmailService>();
 
 // El servicio de Guardias ahora pertenece a API.Services.
 // La interfaz continúa en Application.Interfaces.
@@ -437,7 +450,10 @@ using (var scope = app.Services.CreateScope())
 // ============================================================
 // 15. INICIO DE LA APLICACIÓN
 // ============================================================
+//global fonts
+GlobalFontSettings.UseWindowsFontsUnderWindows = true;
 
+//inicializador
 app.Run();
 
 public partial class Program { }

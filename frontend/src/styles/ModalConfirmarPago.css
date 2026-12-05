@@ -1,0 +1,221 @@
+.ga-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.ga-modal-card.ga-modal-confirmar-pago {
+  width: 100%;
+  max-width: 480px;
+  background-color: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+  padding: 1.5rem 1.75rem;
+  color: #1e293b;
+}
+
+.ga-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.ga-modal-header-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.ga-modal-header h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/* Ícono de confirmación */
+.ga-confirmacion-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center; /* Centra horizontalmente dentro del flex column (.ga-modal-body) */
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background-color: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+  margin-bottom: 0.25rem;
+}
+.ga-confirmacion-icono svg {
+  display: block;
+  width: 38px;
+  height: 38px;
+}
+
+.ga-confirmacion-subtitulo {
+  text-align: center; /* Opcional: centra también el título */
+}
+.ga-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ga-close-btn:hover:not(:disabled) {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.ga-close-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ga-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ga-confirmacion-subtitulo {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.ga-confirmacion-texto {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.45;
+  color: #334155;
+}
+
+.ga-confirmacion-resumen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.ga-resumen-fila {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.96rem;
+}
+
+.ga-resumen-fila span {
+  color: #475569;
+}
+
+.ga-resumen-fila strong {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+/* Bloque de advertencia + badge roja */
+.ga-confirmacion-advertencia {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+ 
+  background-color: #f39c11a9;
+  border-color:2px  red;
+}
+
+.ga-badge-irreversible {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background-color: #dc2626;
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.22);
+}
+
+.ga-advertencia-texto {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: #991b1b;
+  font-weight: 500;
+}
+
+.ga-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.35rem;
+}
+
+.ga-btn-cancel {
+  padding: 0.65rem 1.25rem;
+  border-radius: 10px;
+  border: 1.5px solid #ef4444;
+  background-color: #ffffff;
+  color: #ef4444;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ga-btn-cancel:hover:not(:disabled) {
+  background-color: #fef2f2;
+}
+
+.ga-btn-submit {
+  padding: 0.65rem 1.3rem;
+  border-radius: 10px;
+  border: none;
+  background-color: #2563eb;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.ga-btn-submit:hover:not(:disabled) {
+  background-color: #1d4ed8;
+}
+
+.ga-btn-cancel:disabled,
+.ga-btn-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

@@ -1,12 +1,7 @@
-
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  useQuery,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { apiFetch } from "../../services/api";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiFetch, API_BASE_URL, tokenStorage } from "../../services/api";
 import {
   CorteDetalleModal,
   type GuardiaCorteDetalleDto,
@@ -76,6 +71,15 @@ interface GuardiaCorteCreadoDto {
   fechaCreacionUtc: string;
 }
 
+interface EnviarCorteCorreoResponse {
+  mensaje: string;
+  id: number;
+  folio: string;
+  estado: string;
+  fechaEnvioUtc: string;
+  destinatariosCorreo: string;
+}
+
 // ======================================================
 // UTILIDADES
 // ======================================================
@@ -97,6 +101,59 @@ const formatearFecha = (fecha: string): string => {
   });
 };
 
+//FUNCIÓN DE DESCARGA
+const descargarPdfCorte = async (corteId: number) => {
+  try {
+    const token = tokenStorage.getAccess();
+
+    if (!token) {
+      throw new Error("No se encontró la sesión de usuario.");
+    }
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/guardias/cortes/${corteId}/pdf`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        `Error HTTP ${response.status}: No fue posible descargar el PDF.`
+      );
+    }
+
+    const blob = await response.blob();
+
+    const url = window.URL.createObjectURL(blob);
+
+    const enlace = document.createElement("a");
+
+    enlace.href = url;
+    enlace.download = `Corte-${corteId}.pdf`;
+
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+
+    window.setTimeout(() => {
+      window.URL.revokeObjectURL(url);
+    }, 1000);
+
+  } catch (error) {
+    console.error("Error al descargar PDF:", error);
+
+    alert(
+      error instanceof Error
+        ? error.message
+        : "Error inesperado al descargar el PDF."
+    );
+  }
+};
+
 // ======================================================
 // COMPONENTE PRINCIPAL
 // ======================================================
@@ -108,21 +165,29 @@ export const CortesGuardiaPage: React.FC = () => {
   const [fechaInicio, setFechaInicio] = useState("");
   const [fechaFin, setFechaFin] = useState("");
 
-  const [corteSeleccionadoId, setCorteSeleccionadoId] =
-    useState<number | null>(null);
+  const [corteSeleccionadoId, setCorteSeleccionadoId] = useState<number | null>(
+    null,
+  );
 
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
-  const [mensajeErrorCreacion, setMensajeErrorCreacion] =
-    useState<string | null>(null);
+  const [mensajeErrorCreacion, setMensajeErrorCreacion] = useState<
+    string | null
+  >(null);
 
+  //MENSAJES DE ENVÍO DE CORREO
+  const [mensajeExitoCorreo, setMensajeExitoCorreo] = useState<string | null>(
+  null,
+);
+
+const [mensajeErrorCorreo, setMensajeErrorCorreo] = useState<string | null>(
+  null,
+);
   // ======================================================
   // VALIDACIÓN DE FECHAS
   // ======================================================
 
   const fechasValidas =
-    fechaInicio !== "" &&
-    fechaFin !== "" &&
-    fechaInicio <= fechaFin;
+    fechaInicio !== "" && fechaFin !== "" && fechaInicio <= fechaFin;
 
   // ======================================================
   // HISTORIAL DE CORTES
@@ -135,8 +200,7 @@ export const CortesGuardiaPage: React.FC = () => {
     error: detalleErrorHistorial,
   } = useQuery<GuardiaCorteHistorialDto[]>({
     queryKey: ["guardias-cortes"],
-    queryFn: () =>
-      apiFetch<GuardiaCorteHistorialDto[]>("/api/guardias/cortes"),
+    queryFn: () => apiFetch<GuardiaCorteHistorialDto[]>("/api/guardias/cortes"),
   });
 
   // ======================================================
@@ -152,7 +216,7 @@ export const CortesGuardiaPage: React.FC = () => {
     queryKey: ["guardias-corte-detalle", corteSeleccionadoId],
     queryFn: () =>
       apiFetch<GuardiaCorteDetalleDto>(
-        `/api/guardias/cortes/${corteSeleccionadoId}`
+        `/api/guardias/cortes/${corteSeleccionadoId}`,
       ),
     enabled: corteSeleccionadoId !== null,
   });
@@ -171,7 +235,7 @@ export const CortesGuardiaPage: React.FC = () => {
     queryKey: ["guardias-corte-preview", fechaInicio, fechaFin],
     queryFn: () =>
       apiFetch<GuardiaCortePreviewDto>(
-        `/api/guardias/cortes/preview?fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`
+        `/api/guardias/cortes/preview?fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`,
       ),
     enabled: false,
     retry: 1,
@@ -192,18 +256,13 @@ export const CortesGuardiaPage: React.FC = () => {
     CrearGuardiaCorteDto
   >({
     mutationFn: (payload) =>
-      apiFetch<GuardiaCorteCreadoDto>(
-        "/api/guardias/cortes",
-        {
-          method: "POST",
-          body: JSON.stringify(payload),
-        }
-      ),
+      apiFetch<GuardiaCorteCreadoDto>("/api/guardias/cortes", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
 
     onSuccess: async (resultado) => {
-      setMensajeExito(
-        `Corte ${resultado.folio} generado correctamente.`
-      );
+      setMensajeExito(`Corte ${resultado.folio} generado correctamente.`);
 
       setMensajeErrorCreacion(null);
 
@@ -219,6 +278,47 @@ export const CortesGuardiaPage: React.FC = () => {
       setMensajeExito(null);
     },
   });
+
+  // ======================================================
+// ENVIAR CORTE POR CORREO
+// ======================================================
+
+const enviarCorreoMutation = useMutation<
+  EnviarCorteCorreoResponse,
+  Error,
+  number
+>({
+  mutationFn: (corteId) =>
+    apiFetch<EnviarCorteCorreoResponse>(
+      `/api/guardias/cortes/${corteId}/enviar-correo`,
+      {
+        method: "POST",
+      },
+    ),
+
+  onSuccess: async (resultado) => {
+    setMensajeExitoCorreo(
+      `${resultado.mensaje} Folio: ${resultado.folio}.`,
+    );
+
+    setMensajeErrorCorreo(null);
+
+    await queryClient.invalidateQueries({
+      queryKey: ["guardias-cortes"],
+    });
+
+    if (corteSeleccionadoId !== null) {
+      await queryClient.invalidateQueries({
+        queryKey: ["guardias-corte-detalle", corteSeleccionadoId],
+      });
+    }
+  },
+
+  onError: (error) => {
+    setMensajeErrorCorreo(error.message);
+    setMensajeExitoCorreo(null);
+  },
+});
 
   // ======================================================
   // CONSULTAR VISTA PREVIA
@@ -242,7 +342,7 @@ export const CortesGuardiaPage: React.FC = () => {
 
     if (vistaPrevia.totalGuardias === 0) {
       setMensajeErrorCreacion(
-        "No existen guardias elegibles para generar el corte."
+        "No existen guardias elegibles para generar el corte.",
       );
       return;
     }
@@ -260,21 +360,44 @@ export const CortesGuardiaPage: React.FC = () => {
   };
 
   // ======================================================
+// CONFIRMAR Y ENVIAR CORTE POR CORREO
+// ======================================================
+
+const enviarCortePorCorreo = (corte: GuardiaCorteHistorialDto) => {
+  if (corte.fechaEnvioUtc) {
+    setMensajeErrorCorreo("Este corte ya fue enviado por correo.");
+    return;
+  }
+
+  const confirmar = window.confirm(
+    `¿Deseas enviar el corte ${corte.folio} por correo a Recursos Humanos?\n\n` +
+      `Periodo: ${formatearFecha(corte.fechaInicio)} al ${formatearFecha(corte.fechaFin)}\n` +
+      `Guardias: ${corte.totalGuardias}\n` +
+      `Importe: ${formatearMoneda(corte.montoTotal)}\n\n` +
+      "Se adjuntará el PDF del corte.",
+  );
+
+  if (!confirmar) return;
+
+  setMensajeExitoCorreo(null);
+  setMensajeErrorCorreo(null);
+
+  enviarCorreoMutation.mutate(corte.id);
+};
+
+  // ======================================================
   // RENDER
   // ======================================================
 
   return (
- <div className="ga-layout cortes-guardia-page">
-  <main className="ga-main cortes-guardia-main">
-
+    <div className="ga-layout cortes-guardia-page">
+      <main className="ga-main cortes-guardia-main">
         {/* ENCABEZADO */}
 
         <header className="ga-topbar">
           <div className="ga-topbar-title">
             <h1>Cortes de Guardia</h1>
-            <p>
-              Consulta, genera y administra las solicitudes de pago.
-            </p>
+            <p>Consulta, genera y administra las solicitudes de pago.</p>
           </div>
 
           <div className="ga-topbar-actions">
@@ -296,8 +419,8 @@ export const CortesGuardiaPage: React.FC = () => {
           </div>
 
           <p>
-            Selecciona un periodo para consultar las guardias pendientes
-            de incluir en un corte.
+            Selecciona un periodo para consultar las guardias pendientes de
+            incluir en un corte.
           </p>
 
           <div className="ga-form-grid">
@@ -337,9 +460,7 @@ export const CortesGuardiaPage: React.FC = () => {
               onClick={consultarVistaPrevia}
               disabled={!fechasValidas || isFetching}
             >
-              {isFetching
-                ? "Consultando..."
-                : "Consultar vista previa"}
+              {isFetching ? "Consultando..." : "Consultar vista previa"}
             </button>
           </div>
         </section>
@@ -348,9 +469,7 @@ export const CortesGuardiaPage: React.FC = () => {
 
         {isFetching && (
           <section className="ga-card">
-            <p>
-              Consultando guardias pendientes del periodo seleccionado...
-            </p>
+            <p>Consultando guardias pendientes del periodo seleccionado...</p>
           </section>
         )}
 
@@ -367,8 +486,6 @@ export const CortesGuardiaPage: React.FC = () => {
           <>
             {/* RESUMEN DEL PERIODO */}
 
-
-
             {/* DESGLOSE POR COLABORADOR */}
 
             <section className="ga-card">
@@ -381,13 +498,8 @@ export const CortesGuardiaPage: React.FC = () => {
 
               <p>
                 Periodo del{" "}
-                <strong>
-                  {formatearFecha(vistaPrevia.fechaInicio)}
-                </strong>{" "}
-                al{" "}
-                <strong>
-                  {formatearFecha(vistaPrevia.fechaFin)}
-                </strong>
+                <strong>{formatearFecha(vistaPrevia.fechaInicio)}</strong> al{" "}
+                <strong>{formatearFecha(vistaPrevia.fechaFin)}</strong>
               </p>
 
               <div className="ga-stats-grid">
@@ -403,15 +515,13 @@ export const CortesGuardiaPage: React.FC = () => {
 
                 <div className="ga-stat-card">
                   <span>Monto total</span>
-                  <strong>
-                    {formatearMoneda(vistaPrevia.montoTotal)}
-                  </strong>
+                  <strong>{formatearMoneda(vistaPrevia.montoTotal)}</strong>
                 </div>
               </div>
               {vistaPrevia.colaboradores.length === 0 ? (
                 <p>
-                  No existen guardias pendientes de incluir en un corte
-                  durante este periodo.
+                  No existen guardias pendientes de incluir en un corte durante
+                  este periodo.
                 </p>
               ) : (
                 <div className="ga-table-container">
@@ -430,14 +540,10 @@ export const CortesGuardiaPage: React.FC = () => {
                         <React.Fragment key={colaborador.usuarioId}>
                           <tr>
                             <td>
-                              <strong>
-                                {colaborador.usuarioNombre}
-                              </strong>
+                              <strong>{colaborador.usuarioNombre}</strong>
                             </td>
 
-                            <td>
-                              {colaborador.usuarioEmail || "Sin correo"}
-                            </td>
+                            <td>{colaborador.usuarioEmail || "Sin correo"}</td>
 
                             <td>{colaborador.totalGuardias}</td>
 
@@ -465,9 +571,7 @@ export const CortesGuardiaPage: React.FC = () => {
                                   <tbody>
                                     {colaborador.guardias.map((guardia) => (
                                       <tr key={guardia.guardiaId}>
-                                        <td>
-                                          {formatearFecha(guardia.fecha)}
-                                        </td>
+                                        <td>{formatearFecha(guardia.fecha)}</td>
 
                                         <td>
                                           {guardia.esGuardiaAdicional
@@ -491,7 +595,7 @@ export const CortesGuardiaPage: React.FC = () => {
                   </table>
                 </div>
               )}
-                          {/* GENERAR CORTE */}
+              {/* GENERAR CORTE */}
               <div className="ga-card-header">
                 <h2>Generar corte</h2>
               </div>
@@ -504,21 +608,15 @@ export const CortesGuardiaPage: React.FC = () => {
 
                 <div className="ga-stat-card">
                   <span>Importe del corte</span>
-                  <strong>
-                    {formatearMoneda(vistaPrevia.montoTotal)}
-                  </strong>
+                  <strong>{formatearMoneda(vistaPrevia.montoTotal)}</strong>
                 </div>
               </div>
 
               {mensajeErrorCreacion && (
-                <p className="ga-error-message">
-                  {mensajeErrorCreacion}
-                </p>
+                <p className="ga-error-message">{mensajeErrorCreacion}</p>
               )}
 
-              {mensajeExito && (
-                <p>{mensajeExito}</p>
-              )}
+              {mensajeExito && <p>{mensajeExito}</p>}
 
               <div className="ga-topbar-actions">
                 <button
@@ -546,9 +644,19 @@ export const CortesGuardiaPage: React.FC = () => {
             <h2>Historial de cortes</h2>
           </div>
 
-          {cargandoHistorial && (
-            <p>Consultando historial de cortes...</p>
-          )}
+          {mensajeExitoCorreo && (
+  <p className="ga-success-message">
+    {mensajeExitoCorreo}
+  </p>
+)}
+
+{mensajeErrorCorreo && (
+  <p className="ga-error-message">
+    {mensajeErrorCorreo}
+  </p>
+)}
+
+          {cargandoHistorial && <p>Consultando historial de cortes...</p>}
 
           {errorHistorial && (
             <p className="ga-error-message">
@@ -598,9 +706,7 @@ export const CortesGuardiaPage: React.FC = () => {
                       <td>{corte.totalColaboradores}</td>
 
                       <td>
-                        <strong>
-                          {formatearMoneda(corte.montoTotal)}
-                        </strong>
+                        <strong>{formatearMoneda(corte.montoTotal)}</strong>
                       </td>
 
                       <td>
@@ -608,21 +714,55 @@ export const CortesGuardiaPage: React.FC = () => {
                       </td>
 
                       <td>
-                        {new Date(
-                          corte.fechaCreacionUtc
-                        ).toLocaleDateString("es-MX")}
+                        {new Date(corte.fechaCreacionUtc).toLocaleDateString(
+                          "es-MX",
+                        )}
                       </td>
 
                       <td>
-                        <button
-                          type="button"
-                          className="ga-btn-table"
-                          onClick={() =>
-                            setCorteSeleccionadoId(corte.id)
-                          }
-                        >
-                          Ver detalle
-                        </button>
+                        <div className="ga-table-actions">
+                          <button
+                            type="button"
+                            className="ga-btn-table"
+                            onClick={() => setCorteSeleccionadoId(corte.id)}
+                            title="Ver detalles"
+                          >
+                            <span>Ver detalles</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            className="ga-btn-table"
+                            onClick={() => descargarPdfCorte(corte.id)}
+                            title="Descargar PDF"
+                          >
+                            <span>Descargar PDF</span>
+                          </button>
+
+                          <button
+  type="button"
+  className="ga-btn-table"
+  onClick={() => enviarCortePorCorreo(corte)}
+  disabled={
+    Boolean(corte.fechaEnvioUtc) ||
+    enviarCorreoMutation.isPending
+  }
+  title={
+    corte.fechaEnvioUtc
+      ? "Este corte ya fue enviado"
+      : "Enviar por correo"
+  }
+>
+  <span>
+    {corte.fechaEnvioUtc
+      ? "Correo enviado"
+      : enviarCorreoMutation.isPending &&
+          enviarCorreoMutation.variables === corte.id
+        ? "Enviando..."
+        : "Enviar por correo"}
+  </span>
+</button>
+                        </div>
                       </td>
                     </tr>
                   ))}

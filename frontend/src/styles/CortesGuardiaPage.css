@@ -387,3 +387,16 @@
     width: 100%;
   }
 }
+
+.ga-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ga-table-actions .ga-btn-table {
+  white-space: nowrap;
+}
+
+/*MENSAJES DE ENVIO POR CORREO*/
