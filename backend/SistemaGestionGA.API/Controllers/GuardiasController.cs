@@ -973,19 +973,54 @@ public async Task<IActionResult> ConfirmarPago(
 
     var fechaConfirmacionUtc = DateTime.UtcNow;
 
-    guardia.EstadoPago = "PAGADO";
-    guardia.FechaConfirmacionPagoUtc =
-        fechaConfirmacionUtc;
 
-    detalle.EstadoPago = "PAGADO";
-    detalle.PagoConfirmado = true;
-    detalle.ConfirmadoPorUsuarioId = usuarioId;
-    detalle.FechaConfirmacionUtc =
-        fechaConfirmacionUtc;
+guardia.EstadoPago = "PAGADO";
+guardia.FechaConfirmacionPagoUtc =
+    fechaConfirmacionUtc;
 
-    await db.SaveChangesAsync(ct);
+detalle.EstadoPago = "PAGADO";
+detalle.PagoConfirmado = true;
+detalle.ConfirmadoPorUsuarioId = usuarioId;
+detalle.FechaConfirmacionUtc =
+    fechaConfirmacionUtc;
 
-    await transaccion.CommitAsync(ct);
+// Guardar primero la confirmación individual.
+await db.SaveChangesAsync(ct);
+
+// --------------------------------------------------
+// VERIFICAR SI TODAS LAS GUARDIAS DEL CORTE
+// YA FUERON CONFIRMADAS
+// --------------------------------------------------
+
+var quedanPagosPendientes =
+    await db.GuardiasCorteDetalles
+        .AnyAsync(
+            d => d.GuardiaCorteId == detalle.GuardiaCorteId
+                 && (
+                     d.EstadoPago != "PAGADO"
+                     || !d.PagoConfirmado
+                 ),
+            ct);
+
+// --------------------------------------------------
+// ACTUALIZAR ESTADO GENERAL DEL CORTE
+// --------------------------------------------------
+
+var corte = await db.GuardiasCortes
+    .FirstOrDefaultAsync(
+        c => c.Id == detalle.GuardiaCorteId,
+        ct);
+
+if (corte is not null && !quedanPagosPendientes)
+{
+    corte.Estado = "PAGADO";
+}
+
+// Guardar los cambios del corte.
+await db.SaveChangesAsync(ct);
+
+await transaccion.CommitAsync(ct);
+
 
     // --------------------------------------------------
     // RESPUESTA
@@ -998,6 +1033,7 @@ public async Task<IActionResult> ConfirmarPago(
         folio = guardia.Folio,
         estadoPago = guardia.EstadoPago,
         pagoConfirmado = detalle.PagoConfirmado,
+        estadoCorte = corte?.Estado,
         fechaConfirmacionUtc
     });
 }
