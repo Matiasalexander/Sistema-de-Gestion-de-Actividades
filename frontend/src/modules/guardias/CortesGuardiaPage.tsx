@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, API_BASE_URL, tokenStorage } from "../../services/api";
@@ -7,7 +7,9 @@ import {
   type GuardiaCorteDetalleDto,
 } from "./components/CorteDetalleModal";
 
+import { createPortal } from "react-dom";
 import "../../styles/CortesGuardiaPage.css";
+import { EyeIcon, FileText, Mail } from "lucide-react";
 
 // ======================================================
 // DTOs
@@ -78,6 +80,153 @@ interface EnviarCorteCorreoResponse {
   estado: string;
   fechaEnvioUtc: string;
   destinatariosCorreo: string;
+}
+
+// INTERFACE DE LOS BOTONES 3 PUNTOS
+interface AccionesCorteProps {
+  corte: any;
+  onVerDetalles:()=>void;
+  onDescargarPdf: ()=>void;
+  onEnviarCorreo:()=>void;
+  correoEnviado:boolean;
+  enviando: boolean;
+}
+
+function AccionesCorteMenu({
+  corte,
+  onVerDetalles,
+  onDescargarPdf,
+  onEnviarCorreo,
+  correoEnviado,
+  enviando
+}: AccionesCorteProps) {
+  const [abierto, setAbierto] = useState(false);
+  const [posicion, setPosicion] = useState({
+    top: 0,
+    right: 0,
+  });
+
+  const botonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const abrirMenu = () => {
+    if (!botonRef.current) return;
+
+    const rect = botonRef.current.getBoundingClientRect();
+
+    setPosicion({
+      top: Math.min(
+        rect.bottom + 6,
+        window.innerHeight - 155
+      ),
+      right: Math.max(
+        8,
+        window.innerWidth - rect.right
+      ),
+    });
+
+    setAbierto((prev) => !prev);
+  };
+
+  useEffect(() => {
+    if (!abierto) return;
+
+    const cerrarMenu = (event: MouseEvent) => {
+      const target = event.target as Node;
+
+      if (
+        !botonRef.current?.contains(target) &&
+        !menuRef.current?.contains(target)
+      ) {
+        setAbierto(false);
+      }
+    };
+
+    const cerrarEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAbierto(false);
+      }
+    };
+
+    const cerrarPorScroll = () => setAbierto(false);
+
+    document.addEventListener("mousedown", cerrarMenu);
+    document.addEventListener("keydown", cerrarEscape);
+    window.addEventListener("scroll", cerrarPorScroll, true);
+
+    return () => {
+      document.removeEventListener("mousedown", cerrarMenu);
+      document.removeEventListener("keydown", cerrarEscape);
+      window.removeEventListener("scroll", cerrarPorScroll, true);
+    };
+  }, [abierto]);
+
+  const ejecutarAccion = (accion: () => void) => {
+    setAbierto(false);
+    accion();
+  };
+
+  return (
+    <>
+      <button
+        ref={botonRef}
+        type="button"
+        className="ga-btn-menu-acciones"
+        onClick={abrirMenu}
+        aria-label="Opciones del corte"
+        aria-expanded={abierto}
+        title="Más opciones"
+      >
+        <span>⋮</span>
+      </button>
+
+      {abierto &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className="ga-menu-acciones"
+            style={{
+              position: "fixed",
+              top: posicion.top,
+              right: posicion.right,
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => ejecutarAccion(onVerDetalles)}
+            >
+              <span className="ga-menu-icon"><EyeIcon color="blue"/></span>
+              Ver detalles
+            </button>
+
+            <button
+              type="button"
+              onClick={() => ejecutarAccion(onDescargarPdf)}
+            >
+              <span className="ga-menu-icon"><FileText color="red"/></span>
+              Descargar PDF
+            </button>
+
+            <div className="ga-menu-divider" />
+
+            <button
+              type="button"
+              disabled={correoEnviado || enviando}
+              onClick={() => ejecutarAccion(onEnviarCorreo)}
+            >
+              <span className="ga-menu-icon"><Mail color="green"/></span>
+
+              {correoEnviado
+                ? "Correo enviado"
+                : enviando
+                  ? "Enviando..."
+                  : "Enviar por correo"}
+            </button>
+          </div>,
+          document.body
+        )}
+    </>
+  );
 }
 
 // ======================================================
@@ -456,7 +605,7 @@ const enviarCortePorCorreo = (corte: GuardiaCorteHistorialDto) => {
           <div className="ga-topbar-actions">
             <button
               type="button"
-              className="ga-btn-primary"
+              className="ga-btn-pr"
               onClick={consultarVistaPrevia}
               disabled={!fechasValidas || isFetching}
             >
@@ -621,7 +770,7 @@ const enviarCortePorCorreo = (corte: GuardiaCorteHistorialDto) => {
               <div className="ga-topbar-actions">
                 <button
                   type="button"
-                  className="ga-btn-primary"
+                  className="ga-btn-pr"
                   onClick={generarCorte}
                   disabled={
                     vistaPrevia.totalGuardias === 0 ||
@@ -677,7 +826,6 @@ const enviarCortePorCorreo = (corte: GuardiaCorteHistorialDto) => {
               <table className="ga-table">
                 <thead>
                   <tr>
-                    <th>Folio</th>
                     <th>Periodo</th>
                     <th>Guardias</th>
                     <th>Colaboradores</th>
@@ -691,10 +839,6 @@ const enviarCortePorCorreo = (corte: GuardiaCorteHistorialDto) => {
                 <tbody>
                   {historialCortes.map((corte) => (
                     <tr key={corte.id}>
-                      <td>
-                        <strong>{corte.folio}</strong>
-                      </td>
-
                       <td>
                         {formatearFecha(corte.fechaInicio)}
                         {" al "}
@@ -720,49 +864,27 @@ const enviarCortePorCorreo = (corte: GuardiaCorteHistorialDto) => {
                       </td>
 
                       <td>
-                        <div className="ga-table-actions">
-                          <button
-                            type="button"
-                            className="ga-btn-table"
-                            onClick={() => setCorteSeleccionadoId(corte.id)}
-                            title="Ver detalles"
-                          >
-                            <span>Ver detalles</span>
-                          </button>
+                     
+<div className="ga-table-actions">
+  <AccionesCorteMenu
+    corte={corte}
+    onVerDetalles={() =>
+      setCorteSeleccionadoId(corte.id)
+    }
+    onDescargarPdf={() =>
+      descargarPdfCorte(corte.id)
+    }
+    onEnviarCorreo={() =>
+      enviarCortePorCorreo(corte)
+    }
+    correoEnviado={Boolean(corte.fechaEnvioUtc)}
+    enviando={
+      enviarCorreoMutation.isPending &&
+      enviarCorreoMutation.variables === corte.id
+    }
+  />
+</div>
 
-                          <button
-                            type="button"
-                            className="ga-btn-table"
-                            onClick={() => descargarPdfCorte(corte.id)}
-                            title="Descargar PDF"
-                          >
-                            <span>Descargar PDF</span>
-                          </button>
-
-                          <button
-  type="button"
-  className="ga-btn-table"
-  onClick={() => enviarCortePorCorreo(corte)}
-  disabled={
-    Boolean(corte.fechaEnvioUtc) ||
-    enviarCorreoMutation.isPending
-  }
-  title={
-    corte.fechaEnvioUtc
-      ? "Este corte ya fue enviado"
-      : "Enviar por correo"
-  }
->
-  <span>
-    {corte.fechaEnvioUtc
-      ? "Correo enviado"
-      : enviarCorreoMutation.isPending &&
-          enviarCorreoMutation.variables === corte.id
-        ? "Enviando..."
-        : "Enviar por correo"}
-  </span>
-</button>
-                        </div>
                       </td>
                     </tr>
                   ))}

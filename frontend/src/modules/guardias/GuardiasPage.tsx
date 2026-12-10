@@ -751,8 +751,6 @@ const handleCerrarConfirmacionPago = () => {
                 <table className="ga-table">
                   <thead>
                     <tr>
-                      <th>Título</th>
-                      <th>Ubicación / Sector</th>
                       <th>Fecha</th>
                       <th>Horario</th>
                       <th>Personal Asignado</th>
@@ -763,8 +761,6 @@ const handleCerrarConfirmacionPago = () => {
                   <tbody>
                     {guardiasFiltradas.map((g) => (
                       <tr key={g.id}>
-                        <td className="ga-cell-bold">{g.titulo}</td>
-                        <td>{g.ubicacion}</td>
                         <td>{g.fecha}</td>
                         <td>
                           {g.horaInicio || "08:00"} - {g.horaFin || "16:00"}
@@ -1007,7 +1003,7 @@ const handleCerrarConfirmacionPago = () => {
                 </button>
                 <button
                   type="submit"
-                  className="ga-btn-submit"
+                  className="ga-btn-guardar"
                   disabled={crearGuardiaMutation.isPending}
                 >
                   {crearGuardiaMutation.isPending
