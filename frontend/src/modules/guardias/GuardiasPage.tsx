@@ -10,10 +10,49 @@ import {
   DetalleGuardiaDto,
 } from "../guardias/types/guardias.types";
 import ModalGuardiaAdicional from "./components/ModalGuardiaAdicional";
+import {
+  Shield,
+  SquarePlus,
+  CircleDollarSign,
+  FileSpreadsheet,
+  CalendarDaysIcon,
+  Check,
+  Clock,
+  Briefcase,
+} from "lucide-react";
 
 //import Modal Confirmar Pago
 import ModalConfirmarPago from "./components/ModalConfirmarPago";
 
+//DTOS
+const ESTADOS_ACTIVIDAD = {
+  PENDIENTE: "PENDIENTE",
+  COMPLETADA: "COMPLETADA",
+} as const;
+type EstadoActividad = (typeof ESTADOS_ACTIVIDAD)[keyof typeof ESTADOS_ACTIVIDAD];
+const ESTILO_ESTADO_ACTIVIDAD: Record<string, string> = {
+  [ESTADOS_ACTIVIDAD.PENDIENTE]: "ga-estado-pendiente",
+  [ESTADOS_ACTIVIDAD.COMPLETADA]: "ga-estado-completada",
+};
+const getEstadoActividadClass = (estado?:string):string=>{
+  if (!estado) return "ga-estado-default";
+  return ESTILO_ESTADO_ACTIVIDAD[estado.toUpperCase()]??"ga-estado-default";
+}
+//ESTADOS CORTE
+const ESTADOS_CORTE = {
+  PENDIENTE: "PENDIENTE",
+  SOLICITADO: "SOLICITADO",
+  PAGADO: "PAGADO",
+} as const; //solo lectura
+type EstadoCorte = (typeof ESTADOS_CORTE)[keyof typeof ESTADOS_CORTE];
+interface GuardiaCorteGuardiaPreviewDto {
+  guardiaId: number;
+  folio: string;
+  fecha: string;
+  unidadNombre: string;
+  esGuardiaAdicional: boolean;
+  montoPago: number;
+}
 const formatearFechaLocal = (fecha: Date): string => {
   const anio = fecha.getFullYear();
   const mes = String(fecha.getMonth() + 1).padStart(2, "0");
@@ -23,6 +62,13 @@ const formatearFechaLocal = (fecha: Date): string => {
 };
 
 export const GuardiasPage: React.FC = () => {
+  const getStatusClass = (estado: string) => {
+    const estadoNormalizado = estado.toLowerCase();
+    const clases = ["status-pendiente", "status-solicitado", "status-pagado"];
+    return (
+      clases.find((c) => c.includes(estadoNormalizado)) || "status-default"
+    );
+  };
   //hooks
   const navigate = useNavigate();
   //componente para obtener unidades
@@ -263,17 +309,16 @@ export const GuardiasPage: React.FC = () => {
   };
 
   const handleAbrirConfirmacionPago = (guardia: GuardiaDto) => {
-  setGuardiaPagoSeleccionada(guardia);
-  setModalConfirmarPago(true);
-};
+    setGuardiaPagoSeleccionada(guardia);
+    setModalConfirmarPago(true);
+  };
 
-const handleCerrarConfirmacionPago = () => {
-  if (confirmarPagoMutation.isPending) return;
+  const handleCerrarConfirmacionPago = () => {
+    if (confirmarPagoMutation.isPending) return;
 
-  setModalConfirmarPago(false);
-  setGuardiaPagoSeleccionada(null);
-};
-  
+    setModalConfirmarPago(false);
+    setGuardiaPagoSeleccionada(null);
+  };
 
   const handleSubmitCrear = (e: React.FormEvent) => {
     e.preventDefault();
@@ -407,22 +452,6 @@ const handleCerrarConfirmacionPago = () => {
                 onChange={(e) => setBusqueda(e.target.value)}
               />
             </div>
-
-            <button
-              type="button"
-              className="ga-icon-btn"
-              aria-label="Notificaciones"
-            >
-              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-                />
-              </svg>
-              <span className="ga-badge-dot">2</span>
-            </button>
 
             <button
               type="button"
@@ -561,7 +590,9 @@ const handleCerrarConfirmacionPago = () => {
                 <div className="ga-kpi-card">
                   <div className="ga-kpi-header">
                     <span>Guardias del mes</span>
-                    <div className="ga-kpi-icon ga-kpi-blue">📅</div>
+                    <div className="ga-kpi-icon ga-kpi-blue">
+                      <CalendarDaysIcon />
+                    </div>
                   </div>
                   <div className="ga-kpi-value">{guardias.length}</div>
                   <div className="ga-kpi-trend ga-trend-up">
@@ -572,7 +603,9 @@ const handleCerrarConfirmacionPago = () => {
                 <div className="ga-kpi-card">
                   <div className="ga-kpi-header">
                     <span>Guardias activas</span>
-                    <div className="ga-kpi-icon ga-kpi-purple">🛡️</div>
+                    <div className="ga-kpi-icon ga-kpi-purple">
+                      <Shield />
+                    </div>
                   </div>
                   <div className="ga-kpi-value">
                     {guardias.filter((g) => g.estado === "Activa").length}
@@ -585,7 +618,9 @@ const handleCerrarConfirmacionPago = () => {
                 <div className="ga-kpi-card">
                   <div className="ga-kpi-header">
                     <span>Pendientes de corte</span>
-                    <div className="ga-kpi-icon ga-kpi-teal">✓</div>
+                    <div className="ga-kpi-icon ga-kpi-teal">
+                      <Check />
+                    </div>
                   </div>
                   <div className="ga-kpi-value">
                     {
@@ -602,7 +637,9 @@ const handleCerrarConfirmacionPago = () => {
                 <div className="ga-kpi-card">
                   <div className="ga-kpi-header">
                     <span>Horas estimadas</span>
-                    <div className="ga-kpi-icon ga-kpi-purple">⏰</div>
+                    <div className="ga-kpi-icon ga-kpi-purple">
+                      <Clock />
+                    </div>
                   </div>
                   <div className="ga-kpi-value">96h</div>
                   <div className="ga-kpi-trend ga-trend-up">
@@ -681,7 +718,9 @@ const handleCerrarConfirmacionPago = () => {
                     className="ga-quick-btn"
                     onClick={() => setVistaActiva("mis-guardias")}
                   >
-                    <div className="ga-quick-icon">👤</div>
+                    <div className="ga-quick-icon">
+                      <Shield color="blue" />
+                    </div>
                     <span>Mis guardias</span>
                   </button>
 
@@ -690,7 +729,9 @@ const handleCerrarConfirmacionPago = () => {
                     className="ga-quick-btn"
                     onClick={() => setModalCrearAbierto(true)}
                   >
-                    <div className="ga-quick-icon">📅+</div>
+                    <div className="ga-quick-icon">
+                      <SquarePlus color="blue" />
+                    </div>
                     <span>Nueva guardia</span>
                   </button>
                   <button
@@ -698,11 +739,15 @@ const handleCerrarConfirmacionPago = () => {
                     className="ga-quick-btn"
                     onClick={() => navigate("/guardias/cortes")}
                   >
-                    <div className="ga-quick-icon">✓</div>
+                    <div className="ga-quick-icon">
+                      <CircleDollarSign color="green" />
+                    </div>
                     <span>Ver cortes</span>
                   </button>
                   <button type="button" className="ga-quick-btn">
-                    <div className="ga-quick-icon">📄</div>
+                    <div className="ga-quick-icon">
+                      <FileSpreadsheet color="green" />
+                    </div>
                     <span>Reporte</span>
                   </button>
                 </div>
@@ -751,8 +796,6 @@ const handleCerrarConfirmacionPago = () => {
                 <table className="ga-table">
                   <thead>
                     <tr>
-                      <th>Título</th>
-                      <th>Ubicación / Sector</th>
                       <th>Fecha</th>
                       <th>Horario</th>
                       <th>Personal Asignado</th>
@@ -763,8 +806,6 @@ const handleCerrarConfirmacionPago = () => {
                   <tbody>
                     {guardiasFiltradas.map((g) => (
                       <tr key={g.id}>
-                        <td className="ga-cell-bold">{g.titulo}</td>
-                        <td>{g.ubicacion}</td>
                         <td>{g.fecha}</td>
                         <td>
                           {g.horaInicio || "08:00"} - {g.horaFin || "16:00"}
@@ -793,7 +834,7 @@ const handleCerrarConfirmacionPago = () => {
                               g.estadoPago === "SOLICITADO" && (
                                 <button
                                   type="button"
-                                  className="ga-btn-table ga-btn-confirmar-pago"
+                                  className="ga-btn-confirmar-pago"
                                   onClick={() => handleAbrirConfirmacionPago(g)}
                                 >
                                   Confirmar pago
@@ -1007,7 +1048,7 @@ const handleCerrarConfirmacionPago = () => {
                 </button>
                 <button
                   type="submit"
-                  className="ga-btn-submit"
+                  className="ga-btn-guardar"
                   disabled={crearGuardiaMutation.isPending}
                 >
                   {crearGuardiaMutation.isPending
@@ -1044,9 +1085,7 @@ const handleCerrarConfirmacionPago = () => {
             <div className="ga-modal-header">
               <div>
                 <h3>Detalle de Guardia #{guardiaDetalle.id}</h3>
-                <span className="ga-date-sub">
-                  {guardiaDetalle.titulo} — {guardiaDetalle.ubicacion}
-                </span>
+                <span className="ga-date-sub"></span>
               </div>
               <button
                 type="button"
@@ -1080,14 +1119,6 @@ const handleCerrarConfirmacionPago = () => {
                       "Sin asignar"}
                   </span>
                 </div>
-                <div className="ga-detail-item">
-                  <span className="ga-detail-label">Estado:</span>
-                  <span
-                    className={`ga-app-pill ga-pill-${guardiaDetalle.estado}`}
-                  >
-                    {guardiaDetalle.estado}
-                  </span>
-                </div>
               </div>
 
               {/* Sección: Bitácora de Actividades en esta Guardia */}
@@ -1097,10 +1128,13 @@ const handleCerrarConfirmacionPago = () => {
 
               <div className="ga-activities-section">
                 <div className="ga-activities-header">
-                  <h4>
-                    🛠️ Actividades realizadas (
+                  <div className="ga-kpi-icon ga-kpi-blue">
+                    <Briefcase />
+                  </div>
+                  <span className="ga-activities-title">
+                    Actividades realizadas (
                     {guardiaDetalle.actividadesGenerales?.length || 0})
-                  </h4>
+                  </span>
                 </div>
 
                 <div className="ga-activities-list">
@@ -1111,48 +1145,41 @@ const handleCerrarConfirmacionPago = () => {
                     </p>
                   ) : (
                     guardiaDetalle.actividadesGenerales.map((act) => (
-                      <div key={act.id} className="ga-activity-item">
-                        <div
-                          className={`ga-activity-check ${
-                            act.porcentajeAvance === 100 ? "completed" : ""
-                          }`}
-                        >
-                          {act.porcentajeAvance === 100 ? "✓" : "○"}
-                        </div>
+  <div key={act.id} className="ga-activity-item">
+    <div className="ga-activity-info">
+      <div className="ga-activity-top-row">
+  <span className="ga-activity-title">
+    {act.codigo} — {act.titulo}
+  </span>
+  <span
+    className={`ga-activity-estado ${getEstadoActividadClass(act.estadoActividad)}`}
+  >
+    Estado: {act.estadoActividad}
+  </span>
+</div>
 
-                        <div className="ga-activity-info">
-                          <span className="ga-activity-title">
-                            {act.codigo} — {act.titulo}
-                          </span>
+      {act.descripcion && (
+        <span className="ga-activity-meta">
+          {act.descripcion}
+        </span>
+      )}
 
-                          {act.descripcion && (
-                            <span className="ga-activity-meta">
-                              {act.descripcion}
-                            </span>
-                          )}
+      <span className="ga-activity-meta">
+        Prioridad: {act.prioridad}
+      </span>
 
-                          <span className="ga-activity-meta">
-                            Estado: {act.estadoActividad} | Prioridad:{" "}
-                            {act.prioridad}
-                          </span>
+      <span className="ga-activity-meta">
+        Jornada: {act.tipoJornada}
+      </span>
 
-                          <span className="ga-activity-meta">
-                            Avance: {act.porcentajeAvance}%
-                          </span>
-
-                          <span className="ga-activity-meta">
-                            Jornada: {act.tipoJornada}
-                          </span>
-
-                          {act.fechaVencimiento && (
-                            <span className="ga-activity-meta">
-                              Vencimiento: {act.fechaVencimiento}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  )}
+      {act.fechaVencimiento && (
+        <span className="ga-activity-meta">
+          Vencimiento: {act.fechaVencimiento}
+        </span>
+      )}
+    </div>
+  </div>
+)))}
                 </div>
               </div>
             </div>
@@ -1160,31 +1187,28 @@ const handleCerrarConfirmacionPago = () => {
             <div className="ga-modal-footer">
               <button
                 type="button"
-                className="ga-btn-submit"
+                className="ga-btn-cancel"
                 onClick={() => setGuardiaDetalle(null)}
               >
                 Cerrar
               </button>
             </div>
           </div>
-          
         </div>
-        
       )}
       <ModalConfirmarPago
-  abierto={modalConfirmarPago && guardiaPagoSeleccionada !== null}
-  folio={guardiaPagoSeleccionada?.folio ?? ""}
-  fecha={guardiaPagoSeleccionada?.fecha ?? ""}
-  monto={guardiaPagoSeleccionada?.montoPago ?? 0}
-  procesando={confirmarPagoMutation.isPending}
-  onCancelar={handleCerrarConfirmacionPago}
-  onConfirmar={() => {
-    if (guardiaPagoSeleccionada) {
-      confirmarPagoMutation.mutate(guardiaPagoSeleccionada.id);
-    }
-  }}
-/>
+        abierto={modalConfirmarPago && guardiaPagoSeleccionada !== null}
+        folio={guardiaPagoSeleccionada?.folio ?? ""}
+        fecha={guardiaPagoSeleccionada?.fecha ?? ""}
+        monto={guardiaPagoSeleccionada?.montoPago ?? 0}
+        procesando={confirmarPagoMutation.isPending}
+        onCancelar={handleCerrarConfirmacionPago}
+        onConfirmar={() => {
+          if (guardiaPagoSeleccionada) {
+            confirmarPagoMutation.mutate(guardiaPagoSeleccionada.id);
+          }
+        }}
+      />
     </div>
-    
   );
 };
