@@ -15,6 +15,12 @@ import { EyeIcon, FileText, Mail } from "lucide-react";
 // DTOs
 // ======================================================
 
+const ESTADOS_CORTE = {
+  PENDIENTE: "PENDIENTE",
+  SOLICITADO: "SOLICITADO",
+  PAGADO: "PAGADO",
+} as const; //solo lectura
+type EstadoCorte = (typeof ESTADOS_CORTE)[keyof typeof ESTADOS_CORTE];
 interface GuardiaCorteGuardiaPreviewDto {
   guardiaId: number;
   folio: string;
@@ -85,10 +91,10 @@ interface EnviarCorteCorreoResponse {
 // INTERFACE DE LOS BOTONES 3 PUNTOS
 interface AccionesCorteProps {
   corte: any;
-  onVerDetalles:()=>void;
-  onDescargarPdf: ()=>void;
-  onEnviarCorreo:()=>void;
-  correoEnviado:boolean;
+  onVerDetalles: () => void;
+  onDescargarPdf: () => void;
+  onEnviarCorreo: () => void;
+  correoEnviado: boolean;
   enviando: boolean;
 }
 
@@ -98,7 +104,7 @@ function AccionesCorteMenu({
   onDescargarPdf,
   onEnviarCorreo,
   correoEnviado,
-  enviando
+  enviando,
 }: AccionesCorteProps) {
   const [abierto, setAbierto] = useState(false);
   const [posicion, setPosicion] = useState({
@@ -115,14 +121,8 @@ function AccionesCorteMenu({
     const rect = botonRef.current.getBoundingClientRect();
 
     setPosicion({
-      top: Math.min(
-        rect.bottom + 6,
-        window.innerHeight - 155
-      ),
-      right: Math.max(
-        8,
-        window.innerWidth - rect.right
-      ),
+      top: Math.min(rect.bottom + 6, window.innerHeight - 155),
+      right: Math.max(8, window.innerWidth - rect.right),
     });
 
     setAbierto((prev) => !prev);
@@ -191,11 +191,10 @@ function AccionesCorteMenu({
               right: posicion.right,
             }}
           >
-            <button
-              type="button"
-              onClick={() => ejecutarAccion(onVerDetalles)}
-            >
-              <span className="ga-menu-icon"><EyeIcon color="blue"/></span>
+            <button type="button" onClick={() => ejecutarAccion(onVerDetalles)}>
+              <span className="ga-menu-icon">
+                <EyeIcon color="blue" />
+              </span>
               Ver detalles
             </button>
 
@@ -203,7 +202,9 @@ function AccionesCorteMenu({
               type="button"
               onClick={() => ejecutarAccion(onDescargarPdf)}
             >
-              <span className="ga-menu-icon"><FileText color="red"/></span>
+              <span className="ga-menu-icon">
+                <FileText color="red" />
+              </span>
               Descargar PDF
             </button>
 
@@ -214,7 +215,9 @@ function AccionesCorteMenu({
               disabled={correoEnviado || enviando}
               onClick={() => ejecutarAccion(onEnviarCorreo)}
             >
-              <span className="ga-menu-icon"><Mail color="green"/></span>
+              <span className="ga-menu-icon">
+                <Mail color="green" />
+              </span>
 
               {correoEnviado
                 ? "Correo enviado"
@@ -223,7 +226,7 @@ function AccionesCorteMenu({
                   : "Enviar por correo"}
             </button>
           </div>,
-          document.body
+          document.body,
         )}
     </>
   );
@@ -266,12 +269,12 @@ const descargarPdfCorte = async (corteId: number) => {
         headers: {
           Authorization: `Bearer ${token}`,
         },
-      }
+      },
     );
 
     if (!response.ok) {
       throw new Error(
-        `Error HTTP ${response.status}: No fue posible descargar el PDF.`
+        `Error HTTP ${response.status}: No fue posible descargar el PDF.`,
       );
     }
 
@@ -291,14 +294,13 @@ const descargarPdfCorte = async (corteId: number) => {
     window.setTimeout(() => {
       window.URL.revokeObjectURL(url);
     }, 1000);
-
   } catch (error) {
     console.error("Error al descargar PDF:", error);
 
     alert(
       error instanceof Error
         ? error.message
-        : "Error inesperado al descargar el PDF."
+        : "Error inesperado al descargar el PDF.",
     );
   }
 };
@@ -308,6 +310,13 @@ const descargarPdfCorte = async (corteId: number) => {
 // ======================================================
 
 export const CortesGuardiaPage: React.FC = () => {
+  const getStatusClass = (estado: string) => {
+    const estadoNormalizado = estado.toLowerCase();
+    const clases = ["status-pendiente", "status-solicitado", "status-pagado"];
+    return (
+      clases.find((c) => c.includes(estadoNormalizado)) || "status-default"
+    );
+  };
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -325,12 +334,12 @@ export const CortesGuardiaPage: React.FC = () => {
 
   //MENSAJES DE ENVÍO DE CORREO
   const [mensajeExitoCorreo, setMensajeExitoCorreo] = useState<string | null>(
-  null,
-);
+    null,
+  );
 
-const [mensajeErrorCorreo, setMensajeErrorCorreo] = useState<string | null>(
-  null,
-);
+  const [mensajeErrorCorreo, setMensajeErrorCorreo] = useState<string | null>(
+    null,
+  );
   // ======================================================
   // VALIDACIÓN DE FECHAS
   // ======================================================
@@ -429,45 +438,43 @@ const [mensajeErrorCorreo, setMensajeErrorCorreo] = useState<string | null>(
   });
 
   // ======================================================
-// ENVIAR CORTE POR CORREO
-// ======================================================
+  // ENVIAR CORTE POR CORREO
+  // ======================================================
 
-const enviarCorreoMutation = useMutation<
-  EnviarCorteCorreoResponse,
-  Error,
-  number
->({
-  mutationFn: (corteId) =>
-    apiFetch<EnviarCorteCorreoResponse>(
-      `/api/guardias/cortes/${corteId}/enviar-correo`,
-      {
-        method: "POST",
-      },
-    ),
+  const enviarCorreoMutation = useMutation<
+    EnviarCorteCorreoResponse,
+    Error,
+    number
+  >({
+    mutationFn: (corteId) =>
+      apiFetch<EnviarCorteCorreoResponse>(
+        `/api/guardias/cortes/${corteId}/enviar-correo`,
+        {
+          method: "POST",
+        },
+      ),
 
-  onSuccess: async (resultado) => {
-    setMensajeExitoCorreo(
-      `${resultado.mensaje} Folio: ${resultado.folio}.`,
-    );
+    onSuccess: async (resultado) => {
+      setMensajeExitoCorreo(`${resultado.mensaje} Folio: ${resultado.folio}.`);
 
-    setMensajeErrorCorreo(null);
+      setMensajeErrorCorreo(null);
 
-    await queryClient.invalidateQueries({
-      queryKey: ["guardias-cortes"],
-    });
-
-    if (corteSeleccionadoId !== null) {
       await queryClient.invalidateQueries({
-        queryKey: ["guardias-corte-detalle", corteSeleccionadoId],
+        queryKey: ["guardias-cortes"],
       });
-    }
-  },
 
-  onError: (error) => {
-    setMensajeErrorCorreo(error.message);
-    setMensajeExitoCorreo(null);
-  },
-});
+      if (corteSeleccionadoId !== null) {
+        await queryClient.invalidateQueries({
+          queryKey: ["guardias-corte-detalle", corteSeleccionadoId],
+        });
+      }
+    },
+
+    onError: (error) => {
+      setMensajeErrorCorreo(error.message);
+      setMensajeExitoCorreo(null);
+    },
+  });
 
   // ======================================================
   // CONSULTAR VISTA PREVIA
@@ -509,30 +516,27 @@ const enviarCorreoMutation = useMutation<
   };
 
   // ======================================================
-// CONFIRMAR Y ENVIAR CORTE POR CORREO
-// ======================================================
+  // CONFIRMAR Y ENVIAR CORTE POR CORREO
+  // ======================================================
 
-const enviarCortePorCorreo = (corte: GuardiaCorteHistorialDto) => {
-  if (corte.fechaEnvioUtc) {
-    setMensajeErrorCorreo("Este corte ya fue enviado por correo.");
-    return;
-  }
+  const enviarCortePorCorreo = (corte: GuardiaCorteHistorialDto) => {
+    if (corte.fechaEnvioUtc) {
+      setMensajeErrorCorreo("Este corte ya fue enviado por correo.");
+      return;
+    }
 
-  const confirmar = window.confirm(
-    `¿Deseas enviar el corte ${corte.folio} por correo a Recursos Humanos?\n\n` +
-      `Periodo: ${formatearFecha(corte.fechaInicio)} al ${formatearFecha(corte.fechaFin)}\n` +
-      `Guardias: ${corte.totalGuardias}\n` +
-      `Importe: ${formatearMoneda(corte.montoTotal)}\n\n` +
-      "Se adjuntará el PDF del corte.",
-  );
+    const confirmar = window.confirm(
+      `¿Deseas enviar el corte por correo a Recursos Humanos?\n\n` +
+        "Se adjuntará el PDF del corte.",
+    );
 
-  if (!confirmar) return;
+    if (!confirmar) return;
 
-  setMensajeExitoCorreo(null);
-  setMensajeErrorCorreo(null);
+    setMensajeExitoCorreo(null);
+    setMensajeErrorCorreo(null);
 
-  enviarCorreoMutation.mutate(corte.id);
-};
+    enviarCorreoMutation.mutate(corte.id);
+  };
 
   // ======================================================
   // RENDER
@@ -794,16 +798,12 @@ const enviarCortePorCorreo = (corte: GuardiaCorteHistorialDto) => {
           </div>
 
           {mensajeExitoCorreo && (
-  <p className="ga-success-message">
-    {mensajeExitoCorreo}
-  </p>
-)}
+            <p className="ga-success-message">{mensajeExitoCorreo}</p>
+          )}
 
-{mensajeErrorCorreo && (
-  <p className="ga-error-message">
-    {mensajeErrorCorreo}
-  </p>
-)}
+          {mensajeErrorCorreo && (
+            <p className="ga-error-message">{mensajeErrorCorreo}</p>
+          )}
 
           {cargandoHistorial && <p>Consultando historial de cortes...</p>}
 
@@ -854,7 +854,11 @@ const enviarCortePorCorreo = (corte: GuardiaCorteHistorialDto) => {
                       </td>
 
                       <td>
-                        <strong>{corte.estado}</strong>
+                        <strong
+                          className={`badge-status ${getStatusClass(corte.estado)}`}
+                        >
+                          {corte.estado}
+                        </strong>
                       </td>
 
                       <td>
@@ -864,27 +868,21 @@ const enviarCortePorCorreo = (corte: GuardiaCorteHistorialDto) => {
                       </td>
 
                       <td>
-                     
-<div className="ga-table-actions">
-  <AccionesCorteMenu
-    corte={corte}
-    onVerDetalles={() =>
-      setCorteSeleccionadoId(corte.id)
-    }
-    onDescargarPdf={() =>
-      descargarPdfCorte(corte.id)
-    }
-    onEnviarCorreo={() =>
-      enviarCortePorCorreo(corte)
-    }
-    correoEnviado={Boolean(corte.fechaEnvioUtc)}
-    enviando={
-      enviarCorreoMutation.isPending &&
-      enviarCorreoMutation.variables === corte.id
-    }
-  />
-</div>
-
+                        <div className="ga-table-actions">
+                          <AccionesCorteMenu
+                            corte={corte}
+                            onVerDetalles={() =>
+                              setCorteSeleccionadoId(corte.id)
+                            }
+                            onDescargarPdf={() => descargarPdfCorte(corte.id)}
+                            onEnviarCorreo={() => enviarCortePorCorreo(corte)}
+                            correoEnviado={Boolean(corte.fechaEnvioUtc)}
+                            enviando={
+                              enviarCorreoMutation.isPending &&
+                              enviarCorreoMutation.variables === corte.id
+                            }
+                          />
+                        </div>
                       </td>
                     </tr>
                   ))}

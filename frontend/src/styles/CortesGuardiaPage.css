@@ -212,6 +212,33 @@
   cursor: not-allowed;
 }
 
+/* Estilos base para todos los badges */
+.badge-status {
+  padding: 4px 8px;
+  border-radius: 22px;
+  color: white; /* Añadido para que el texto sea legible */
+  text-transform: capitalize; /* Opcional: para un mejor formato */
+  font-weight: bold;
+  font-size: 0.9em;
+}
+
+.badge-status.status-pendiente {
+  background-color: #ffbf87; 
+}
+
+.badge-status.status-solicitado {
+  background-color: #DBEAFE; 
+}
+
+.badge-status.status-pagado {
+  background-color: #DCFCE7; 
+}
+
+.badge-status.status-default {
+    background-color: #95a5a6; 
+}
+
+
 /* ======================================================
    INDICADORES Y RESUMEN
 ====================================================== */

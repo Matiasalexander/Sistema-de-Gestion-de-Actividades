@@ -10,6 +10,15 @@ import {
   DetalleGuardiaDto,
 } from "../guardias/types/guardias.types";
 import ModalGuardiaAdicional from "./components/ModalGuardiaAdicional";
+import {
+  Shield,
+  SquarePlus,
+  CircleDollarSign,
+  FileSpreadsheet,
+  CalendarDaysIcon,
+  Check,
+  Clock,
+} from "lucide-react";
 
 //import Modal Confirmar Pago
 import ModalConfirmarPago from "./components/ModalConfirmarPago";
@@ -410,22 +419,6 @@ const handleCerrarConfirmacionPago = () => {
 
             <button
               type="button"
-              className="ga-icon-btn"
-              aria-label="Notificaciones"
-            >
-              <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-                />
-              </svg>
-              <span className="ga-badge-dot">2</span>
-            </button>
-
-            <button
-              type="button"
               className="ga-btn-primary"
               onClick={() => setModalCrearAbierto(true)}
             >
@@ -561,7 +554,7 @@ const handleCerrarConfirmacionPago = () => {
                 <div className="ga-kpi-card">
                   <div className="ga-kpi-header">
                     <span>Guardias del mes</span>
-                    <div className="ga-kpi-icon ga-kpi-blue">📅</div>
+                    <div className="ga-kpi-icon ga-kpi-blue"><CalendarDaysIcon/></div>
                   </div>
                   <div className="ga-kpi-value">{guardias.length}</div>
                   <div className="ga-kpi-trend ga-trend-up">
@@ -572,7 +565,7 @@ const handleCerrarConfirmacionPago = () => {
                 <div className="ga-kpi-card">
                   <div className="ga-kpi-header">
                     <span>Guardias activas</span>
-                    <div className="ga-kpi-icon ga-kpi-purple">🛡️</div>
+                    <div className="ga-kpi-icon ga-kpi-purple"><Shield/></div>
                   </div>
                   <div className="ga-kpi-value">
                     {guardias.filter((g) => g.estado === "Activa").length}
@@ -585,7 +578,7 @@ const handleCerrarConfirmacionPago = () => {
                 <div className="ga-kpi-card">
                   <div className="ga-kpi-header">
                     <span>Pendientes de corte</span>
-                    <div className="ga-kpi-icon ga-kpi-teal">✓</div>
+                    <div className="ga-kpi-icon ga-kpi-teal"><Check/></div>
                   </div>
                   <div className="ga-kpi-value">
                     {
@@ -602,7 +595,7 @@ const handleCerrarConfirmacionPago = () => {
                 <div className="ga-kpi-card">
                   <div className="ga-kpi-header">
                     <span>Horas estimadas</span>
-                    <div className="ga-kpi-icon ga-kpi-purple">⏰</div>
+                    <div className="ga-kpi-icon ga-kpi-purple"><Clock/></div>
                   </div>
                   <div className="ga-kpi-value">96h</div>
                   <div className="ga-kpi-trend ga-trend-up">
@@ -681,7 +674,7 @@ const handleCerrarConfirmacionPago = () => {
                     className="ga-quick-btn"
                     onClick={() => setVistaActiva("mis-guardias")}
                   >
-                    <div className="ga-quick-icon">👤</div>
+                    <div className="ga-quick-icon"><Shield color="blue"/></div>
                     <span>Mis guardias</span>
                   </button>
 
@@ -690,7 +683,7 @@ const handleCerrarConfirmacionPago = () => {
                     className="ga-quick-btn"
                     onClick={() => setModalCrearAbierto(true)}
                   >
-                    <div className="ga-quick-icon">📅+</div>
+                    <div className="ga-quick-icon"><SquarePlus color="blue"/></div>
                     <span>Nueva guardia</span>
                   </button>
                   <button
@@ -698,11 +691,11 @@ const handleCerrarConfirmacionPago = () => {
                     className="ga-quick-btn"
                     onClick={() => navigate("/guardias/cortes")}
                   >
-                    <div className="ga-quick-icon">✓</div>
+                    <div className="ga-quick-icon"><CircleDollarSign color="green"/></div>
                     <span>Ver cortes</span>
                   </button>
                   <button type="button" className="ga-quick-btn">
-                    <div className="ga-quick-icon">📄</div>
+                    <div className="ga-quick-icon"><FileSpreadsheet color="green"/></div>
                     <span>Reporte</span>
                   </button>
                 </div>
