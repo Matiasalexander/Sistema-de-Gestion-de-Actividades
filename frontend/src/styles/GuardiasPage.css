@@ -694,16 +694,30 @@
 
 .ga-btn-table {
   padding: 6px 12px;
-  background-color: #f1f5f9;
+  background: #4CAF50;
   border: 1px solid var(--ga-border);
   border-radius: 6px;
   font-size: 0.78rem;
   cursor: pointer;
+  color: white;
+}
+
+.ga-btn-confirmar-pago {
+    padding: 6px 12px;
+
+  background: red;
+  color: white;
+    border: 1px solid var(--ga-border);
+  border-radius: 6px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.ga-btn-confirmar-pago:hover{
+  background: rgba(255, 0, 0, 0.637);
 }
 
 .ga-btn-table:hover {
-  background-color: var(--ga-blue-soft);
-  color: var(--ga-blue);
+  background-color: #4caf4f7c;
 }
 
 /* Modales */
@@ -868,10 +882,21 @@
     margin-bottom: 20px;
 }
 /*Sección de actividades*/
-.ga-activities-section {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+.ga-activities-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ga-kpi-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ga-activities-title {
+  margin: 0;
 }
 .ga-activities-header h4 {
     margin: 0;
@@ -954,10 +979,42 @@
 
 .ga-activity-info {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 4px;
+}
+.ga-activity-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.ga-activity-estado {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
+.ga-estado-pendiente {
+  background-color: #fef3c7;
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.ga-estado-completada {
+  background-color: #dcfce7;
+  color: #15803d;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.ga-estado-default {
+  background-color: var(--ga-border-light);
+  color: var(--ga-ink-secondary);
+}
 .ga-activity-title {
   font-size: 0.85rem;
   font-weight: 600;
