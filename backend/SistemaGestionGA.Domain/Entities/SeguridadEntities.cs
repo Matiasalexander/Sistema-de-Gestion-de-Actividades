@@ -14,8 +14,20 @@ public class Unidad
     public ICollection<Departamento> Departamentos { get; set; } = new List<Departamento>();
     public ICollection<UsuarioUnidad> UsuarioUnidades { get; set; } = new List<UsuarioUnidad>();
     public ICollection<Equipo> Equipos { get; set; } = new List<Equipo>();
+    public ICollection<Ubicacion> Ubicaciones {get; set;} = new List<Ubicacion>();
 }
 
+public class Ubicacion
+{
+    public int Id{get; set;}
+    public int UnidadId{get; set;}
+    public Unidad? Unidad {get; set;}
+    public string Nombre {get; set;} = string.Empty;
+    public string? Direccion{get; set;}
+    public bool Activa {get; set;} = true;
+    public DateTime FechaCreacionUtc{get; set;} = DateTime.UtcNow;
+    public DateTime? FechaModificacionUtc {get; set;}
+}
 public class Departamento
 {
     public int Id { get; set; }

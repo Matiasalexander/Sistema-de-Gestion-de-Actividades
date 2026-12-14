@@ -1038,6 +1038,202 @@ public class RolesYOrganizacionController(
             depto.Activa));
     }
 
+// =======================================================
+// UBICACIONES DE UNIDADES DE NEGOCIO
+// =======================================================
+
+[HttpGet("unidades/{unidadId:int}/ubicaciones")]
+public async Task<ActionResult<IReadOnlyList<UbicacionDto>>> ListarUbicaciones(
+    int unidadId,
+    [FromQuery] bool incluirInactivas = false,
+    CancellationToken ct = default)
+{
+    currentUser.ExigirAlcanceUnidad(unidadId);
+
+    var unidad = await db.Unidades
+        .AsNoTracking()
+        .FirstOrDefaultAsync(u => u.Id == unidadId, ct)
+        ?? throw new DomainRuleException(
+            "Unidad de negocio no encontrada.",
+            "NO_ENCONTRADO",
+            404);
+
+    var query = db.Ubicaciones
+        .AsNoTracking()
+        .Where(u => u.UnidadId == unidadId);
+
+    if (!incluirInactivas)
+    {
+        query = query.Where(u => u.Activa);
+    }
+
+    var ubicaciones = await query
+        .OrderBy(u => u.Nombre)
+        .ToListAsync(ct);
+
+    return Ok(ubicaciones.Select(u => new UbicacionDto(
+        u.Id,
+        u.UnidadId,
+        unidad.Nombre,
+        u.Nombre,
+        u.Direccion,
+        u.Activa,
+        u.FechaCreacionUtc,
+        u.FechaModificacionUtc
+    )).ToList());
+}
+
+[HttpPost("unidades/{unidadId:int}/ubicaciones")]
+[RequierePermiso(PermisosConstantes.UnidadesGestionar)]
+public async Task<ActionResult<UbicacionDto>> CrearUbicacion(
+    int unidadId,
+    [FromBody] GuardarUbicacionDto dto,
+    CancellationToken ct)
+{
+    currentUser.ExigirAlcanceUnidad(unidadId);
+
+    var unidad = await db.Unidades
+        .FirstOrDefaultAsync(u => u.Id == unidadId, ct)
+        ?? throw new DomainRuleException(
+            "Unidad de negocio no encontrada.",
+            "NO_ENCONTRADO",
+            404);
+
+    if (!unidad.Activa)
+    {
+        throw new DomainRuleException(
+            "No se pueden registrar ubicaciones en una unidad inactiva.",
+            "UNIDAD_INACTIVA",
+            400);
+    }
+
+    var nombre = dto.Nombre.Trim();
+
+    if (await db.Ubicaciones.AnyAsync(
+        u => u.UnidadId == unidadId && u.Nombre == nombre,
+        ct))
+    {
+        throw new DomainRuleException(
+            "Ya existe una ubicación con ese nombre en esta unidad.",
+            "UBICACION_DUPLICADA",
+            400);
+    }
+
+    var ubicacion = new Ubicacion
+    {
+        UnidadId = unidadId,
+        Nombre = nombre,
+        Direccion = dto.Direccion?.Trim(),
+        Activa = dto.Activa,
+        FechaCreacionUtc = DateTime.UtcNow
+    };
+
+    db.Ubicaciones.Add(ubicacion);
+
+    db.AuditoriaEventos.Add(new AuditoriaEvento
+    {
+        UsuarioId = currentUser.UsuarioId,
+        NombreUsuario = currentUser.NombreUsuario,
+        Modulo = "Organizacion",
+        Accion = "CrearUbicacion",
+        Entidad = "Ubicacion",
+        UnidadId = unidadId,
+        Resumen = $"Creación de la ubicación '{ubicacion.Nombre}' en la unidad '{unidad.Nombre}'.",
+        ValoresNuevos = JsonSerializer.Serialize(dto),
+        IpAddress = currentUser.IpAddress
+    });
+
+    await db.SaveChangesAsync(ct);
+
+    return Ok(new UbicacionDto(
+        ubicacion.Id,
+        ubicacion.UnidadId,
+        unidad.Nombre,
+        ubicacion.Nombre,
+        ubicacion.Direccion,
+        ubicacion.Activa,
+        ubicacion.FechaCreacionUtc,
+        ubicacion.FechaModificacionUtc
+    ));
+}
+
+[HttpPut("ubicaciones/{id:int}")]
+[RequierePermiso(PermisosConstantes.UnidadesGestionar)]
+public async Task<ActionResult<UbicacionDto>> ActualizarUbicacion(
+    int id,
+    [FromBody] GuardarUbicacionDto dto,
+    CancellationToken ct)
+{
+    var ubicacion = await db.Ubicaciones
+        .Include(u => u.Unidad)
+        .FirstOrDefaultAsync(u => u.Id == id, ct)
+        ?? throw new DomainRuleException(
+            "Ubicación no encontrada.",
+            "NO_ENCONTRADO",
+            404);
+
+    currentUser.ExigirAlcanceUnidad(ubicacion.UnidadId);
+
+    var nombre = dto.Nombre.Trim();
+
+    if (await db.Ubicaciones.AnyAsync(
+        u => u.UnidadId == ubicacion.UnidadId &&
+             u.Id != id &&
+             u.Nombre == nombre,
+        ct))
+    {
+        throw new DomainRuleException(
+            "Ya existe otra ubicación con ese nombre en esta unidad.",
+            "UBICACION_DUPLICADA",
+            400);
+    }
+
+    var valoresAnteriores = JsonSerializer.Serialize(new
+    {
+        ubicacion.Nombre,
+        ubicacion.Direccion,
+        ubicacion.Activa
+    });
+
+    var estabaActiva = ubicacion.Activa;
+
+    ubicacion.Nombre = nombre;
+    ubicacion.Direccion = dto.Direccion?.Trim();
+    ubicacion.Activa = dto.Activa;
+    ubicacion.FechaModificacionUtc = DateTime.UtcNow;
+
+    db.AuditoriaEventos.Add(new AuditoriaEvento
+    {
+        UsuarioId = currentUser.UsuarioId,
+        NombreUsuario = currentUser.NombreUsuario,
+        Modulo = "Organizacion",
+        Accion = estabaActiva && !ubicacion.Activa
+            ? "DesactivarUbicacion"
+            : !estabaActiva && ubicacion.Activa
+                ? "ActivarUbicacion"
+                : "ActualizarUbicacion",
+        Entidad = "Ubicacion",
+        EntidadId = ubicacion.Id.ToString(),
+        UnidadId = ubicacion.UnidadId,
+        Resumen = $"{(ubicacion.Activa ? "Actualización" : "Desactivación")} de la ubicación '{ubicacion.Nombre}' en la unidad '{ubicacion.Unidad?.Nombre}'.",
+        ValoresAnteriores = valoresAnteriores,
+        ValoresNuevos = JsonSerializer.Serialize(dto),
+        IpAddress = currentUser.IpAddress
+    });
+
+    await db.SaveChangesAsync(ct);
+
+    return Ok(new UbicacionDto(
+        ubicacion.Id,
+        ubicacion.UnidadId,
+        ubicacion.Unidad?.Nombre ?? "",
+        ubicacion.Nombre,
+        ubicacion.Direccion,
+        ubicacion.Activa,
+        ubicacion.FechaCreacionUtc,
+        ubicacion.FechaModificacionUtc
+    ));
+}
     [HttpDelete("departamentos/{id:int}")]
     [RequierePermiso(PermisosConstantes.UnidadesGestionar)]
     public async Task<IActionResult> EliminarDepartamento(int id, CancellationToken ct)

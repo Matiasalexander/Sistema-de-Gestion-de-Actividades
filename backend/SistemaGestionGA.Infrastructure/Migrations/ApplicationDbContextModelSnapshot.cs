@@ -111,6 +111,9 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("UbicacionId")
+                        .HasColumnType("int");
+
                     b.Property<int>("UnidadId")
                         .HasColumnType("int");
 
@@ -136,6 +139,8 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                     b.HasIndex("PrioridadId");
 
                     b.HasIndex("ProyectoId");
+
+                    b.HasIndex("UbicacionId");
 
                     b.HasIndex("UnidadId");
 
@@ -918,6 +923,9 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<int?>("UbicacionId")
+                        .HasColumnType("int");
+
                     b.Property<int>("UnidadId")
                         .HasColumnType("int");
 
@@ -934,6 +942,8 @@ namespace SistemaGestionGA.Infrastructure.Migrations
 
                     b.HasIndex("Folio")
                         .IsUnique();
+
+                    b.HasIndex("UbicacionId");
 
                     b.HasIndex("UnidadId");
 
@@ -1835,6 +1845,43 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                     b.ToTable("TicketTipos");
                 });
 
+            modelBuilder.Entity("SistemaGestionGA.Domain.Entities.Ubicacion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Direccion")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<DateTime>("FechaCreacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaModificacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("UnidadId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UnidadId", "Nombre")
+                        .IsUnique();
+
+                    b.ToTable("Ubicaciones", (string)null);
+                });
+
             modelBuilder.Entity("SistemaGestionGA.Domain.Entities.Unidad", b =>
                 {
                     b.Property<int>("Id")
@@ -2064,6 +2111,11 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                         .HasForeignKey("ProyectoId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Ubicacion", "Ubicacion")
+                        .WithMany()
+                        .HasForeignKey("UbicacionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SistemaGestionGA.Domain.Entities.Unidad", "Unidad")
                         .WithMany()
                         .HasForeignKey("UnidadId")
@@ -2087,6 +2139,8 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                     b.Navigation("Prioridad");
 
                     b.Navigation("Proyecto");
+
+                    b.Navigation("Ubicacion");
 
                     b.Navigation("Unidad");
                 });
@@ -2382,6 +2436,11 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                         .HasForeignKey("DepartamentoId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Ubicacion", "Ubicacion")
+                        .WithMany()
+                        .HasForeignKey("UbicacionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SistemaGestionGA.Domain.Entities.Unidad", "Unidad")
                         .WithMany()
                         .HasForeignKey("UnidadId")
@@ -2395,6 +2454,8 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Departamento");
+
+                    b.Navigation("Ubicacion");
 
                     b.Navigation("Unidad");
 
@@ -2752,6 +2813,17 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("SistemaGestionGA.Domain.Entities.Ubicacion", b =>
+                {
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Unidad", "Unidad")
+                        .WithMany("Ubicaciones")
+                        .HasForeignKey("UnidadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Unidad");
+                });
+
             modelBuilder.Entity("SistemaGestionGA.Domain.Entities.Usuario", b =>
                 {
                     b.HasOne("SistemaGestionGA.Domain.Entities.Departamento", "Departamento")
@@ -2917,6 +2989,8 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                     b.Navigation("Departamentos");
 
                     b.Navigation("Equipos");
+
+                    b.Navigation("Ubicaciones");
 
                     b.Navigation("UsuarioUnidades");
                 });

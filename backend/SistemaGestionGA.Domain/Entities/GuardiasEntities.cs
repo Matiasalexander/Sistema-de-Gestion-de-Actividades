@@ -23,6 +23,8 @@ public class Guardia
     // Relaciones organizacionales existentes
     public int UnidadId { get; set; }
     public Unidad? Unidad { get; set; }
+    public int? UbicacionId {get; set;}
+    public Ubicacion? Ubicacion{get; set;}
 
     public int? DepartamentoId { get; set; }
     public Departamento? Departamento { get; set; }

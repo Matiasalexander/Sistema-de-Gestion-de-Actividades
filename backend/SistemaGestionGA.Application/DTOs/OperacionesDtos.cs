@@ -180,8 +180,10 @@ public record ActividadDto(
     IReadOnlyList<TiempoActividadDto> Tiempos,
     IReadOnlyList<ActividadHistorialDto> Historial,
     IReadOnlyList<string> TicketsVinculadosFolios,
-    int? ChatGrupoId = null,
-    string? ChatGrupoNombre = null);
+  int? ChatGrupoId = null,
+string? ChatGrupoNombre = null,
+int? UbicacionId = null,
+string? UbicacionNombre = null);
 
 public record GuardarActividadDto(
     int? ProyectoId,
@@ -201,9 +203,10 @@ public record GuardarActividadDto(
     bool EsRecurrente,
     string? PatronRecurrencia,
     IReadOnlyList<int> ResponsablesIds,
-    int? ResponsablePrincipalId,
-    int? GuardiaId
-    );
+  int? ResponsablePrincipalId,
+int? GuardiaId,
+int? UbicacionId = null
+);
 
 public record CambiarEstadoActividadDto(
     [Required] int NuevoEstadoActividadId,

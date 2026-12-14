@@ -6,7 +6,7 @@ public record LoginRequestDto(
     [Required] string Identificador,
     [Required] string Password);
 
-// DTOs del flujo de recuperación de acceso por correo.
+// DTOs del flujo de recuperaciï¿½n de acceso por correo.
 public record SolicitarRecuperacionDto(
     [Required, EmailAddress] string Email);
 
@@ -78,6 +78,21 @@ public record GuardarDepartamentoDto(
     [Required, MaxLength(20)] string Codigo,
     [Required, MaxLength(150)] string Nombre,
     string? Descripcion,
+    bool Activa = true);
+
+    public record UbicacionDto(
+    int Id,
+    int UnidadId,
+    string UnidadNombre,
+    string Nombre,
+    string? Direccion,
+    bool Activa,
+    DateTime FechaCreacionUtc,
+    DateTime? FechaModificacionUtc);
+
+public record GuardarUbicacionDto(
+    [Required, MaxLength(150)] string Nombre,
+    [MaxLength(250)] string? Direccion,
     bool Activa = true);
 
 public record PermisoDto(

@@ -6,6 +6,7 @@ namespace SistemaGestionGA.Infrastructure.Persistence;
 public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
 {
     public DbSet<Unidad> Unidades => Set<Unidad>();
+    public DbSet<Ubicacion> Ubicaciones => Set<Ubicacion>();
     public DbSet<Departamento> Departamentos => Set<Departamento>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<Rol> Roles => Set<Rol>();
@@ -101,6 +102,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         modelBuilder.Entity<Ticket>().HasIndex(x => x.Folio).IsUnique();
         modelBuilder.Entity<TicketTipo>().HasIndex(x => x.Codigo).IsUnique();
         modelBuilder.Entity<TicketCategoria>().HasIndex(x => x.Codigo).IsUnique();
+        //indice de la  ubicacion
+        modelBuilder.Entity<Ubicacion>()
+        .HasIndex(x=>new{x.UnidadId, x.Nombre})
+        .IsUnique();
 
         // Precisiones decimales
         modelBuilder.Entity<Proyecto>().Property(x => x.PorcentajeAvance).HasPrecision(5, 2);
@@ -209,6 +214,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             .WithMany()
             .HasForeignKey(x => x.UnidadId)
             .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Actividad>()
+    .HasOne(x => x.Ubicacion)
+    .WithMany()
+    .HasForeignKey(x => x.UbicacionId)
+    .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Actividad>()
             .HasOne(x => x.Departamento)
@@ -269,11 +279,29 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             .WithMany()
             .HasForeignKey(x => x.UsuarioId)
             .OnDelete(DeleteBehavior.Restrict);
+       modelBuilder.Entity<Ubicacion>()
+    .HasOne(x => x.Unidad)
+    .WithMany(u => u.Ubicaciones)
+    .HasForeignKey(x => x.UnidadId)
+    .OnDelete(DeleteBehavior.Restrict);
         // ==============================================================
         // GUARDIAS: registro por colaborador y fecha (no por turno).
         // Los campos antiguos se conservan temporalmente hasta adaptar
         // GuardiasController y el servicio de cierre automático.
         // ==============================================================
+        modelBuilder.Entity<Ubicacion>(entity =>
+{
+    entity.ToTable("Ubicaciones");
+
+    entity.HasKey(x => x.Id);
+
+    entity.Property(x => x.Nombre)
+        .HasMaxLength(150)
+        .IsRequired();
+
+    entity.Property(x => x.Direccion)
+        .HasMaxLength(250);
+});
         modelBuilder.Entity<Guardia>(entity =>
         {
             entity.ToTable("Guardias");
@@ -301,15 +329,20 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .HasForeignKey(e => e.UsuarioId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            entity.HasOne(e => e.Unidad)
-                .WithMany()
-                .HasForeignKey(e => e.UnidadId)
-                .OnDelete(DeleteBehavior.Restrict);
+       entity.HasOne(e => e.Unidad)
+    .WithMany()
+    .HasForeignKey(e => e.UnidadId)
+    .OnDelete(DeleteBehavior.Restrict);
 
-            entity.HasOne(e => e.Departamento)
-                .WithMany()
-                .HasForeignKey(e => e.DepartamentoId)
-                .OnDelete(DeleteBehavior.Restrict);
+entity.HasOne(e => e.Ubicacion)
+    .WithMany()
+    .HasForeignKey(e => e.UbicacionId)
+    .OnDelete(DeleteBehavior.Restrict);
+
+entity.HasOne(e => e.Departamento)
+    .WithMany()
+    .HasForeignKey(e => e.DepartamentoId)
+    .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasMany(e => e.Actividades)
                 .WithOne(e => e.Guardia)

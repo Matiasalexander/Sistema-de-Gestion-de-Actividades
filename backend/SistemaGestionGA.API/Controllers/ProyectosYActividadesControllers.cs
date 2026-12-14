@@ -435,7 +435,13 @@ public class ActividadesController(
     {
         currentUser.ExigirAlcanceUnidad(dto.UnidadId);
 
-        var consecutivo = await db.Actividades.CountAsync(ct) + 1;
+
+await ValidarUbicacionAsync(
+    dto.UbicacionId,
+    dto.UnidadId,
+    ct);
+
+var consecutivo = await db.Actividades.CountAsync(ct) + 1;
         var codigo = $"ACT-{consecutivo:D4}";
         while (await db.Actividades.AnyAsync(a => a.Codigo == codigo, ct))
         {
@@ -453,6 +459,7 @@ public class ActividadesController(
             FaseProyectoId = dto.FaseProyectoId,
             ActividadPadreId = dto.ActividadPadreId,
             UnidadId = dto.UnidadId,
+            UbicacionId = dto.UbicacionId,
             DepartamentoId = dto.DepartamentoId,
             EquipoId = dto.EquipoId,
             Titulo = dto.Titulo.Trim(),
@@ -526,10 +533,15 @@ public class ActividadesController(
 
         currentUser.ExigirAlcanceUnidad(actividad.UnidadId);
         currentUser.ExigirAlcanceUnidad(dto.UnidadId);
+        await ValidarUbicacionAsync(
+    dto.UbicacionId,
+    dto.UnidadId,
+    ct);
 
         actividad.ProyectoId = dto.ProyectoId;
         actividad.FaseProyectoId = dto.FaseProyectoId;
         actividad.UnidadId = dto.UnidadId;
+        actividad.UbicacionId = dto.UbicacionId;
         actividad.DepartamentoId = dto.DepartamentoId;
         actividad.EquipoId = dto.EquipoId;
         actividad.Titulo = dto.Titulo.Trim();
@@ -964,6 +976,32 @@ public class ActividadesController(
 
         return Ok(new { id = actividad.Id, archivada = actividad.Archivada, mensaje = "Actividad eliminada/archivada exitosamente." });
     }
+    private async Task ValidarUbicacionAsync(
+    int? ubicacionId,
+    int unidadId,
+    CancellationToken ct)
+{
+    if (!ubicacionId.HasValue)
+        return;
+
+    var ubicacion = await db.Ubicaciones
+        .AsNoTracking()
+        .FirstOrDefaultAsync(
+            x => x.Id == ubicacionId.Value,
+            ct);
+
+    if (ubicacion == null)
+        throw new DomainRuleException(
+            "La ubicación seleccionada no existe.");
+
+    if (ubicacion.UnidadId != unidadId)
+        throw new DomainRuleException(
+            "La ubicación no pertenece a la unidad seleccionada.");
+
+    if (!ubicacion.Activa)
+        throw new DomainRuleException(
+            "La ubicación seleccionada se encuentra inactiva.");
+}
 
     private IQueryable<Actividad> ConstruirQueryCompleta() =>
         db.Actividades
@@ -971,6 +1009,7 @@ public class ActividadesController(
             .Include(a => a.Proyecto)
             .Include(a => a.FaseProyecto)
             .Include(a => a.Unidad)
+            .Include(a=>a.Ubicacion)
             .Include(a => a.Departamento)
             .Include(a => a.Equipo)
             .Include(a => a.Prioridad)
@@ -1046,9 +1085,11 @@ public class ActividadesController(
             a.Historial.OrderByDescending(h => h.FechaCambioUtc).Select(h => new ActividadHistorialDto(
                 h.Id, h.ActividadId, h.Usuario?.NombreCompleto, h.TipoCambio, h.ValorAnterior,
                 h.ValorNuevo, h.Detalle, h.FechaCambioUtc)).ToList(),
-            a.TicketActividades.Where(ta => ta.Ticket != null).Select(ta => ta.Ticket!.Folio).ToList(),
-            a.ChatGrupoId,
-            a.ChatGrupo?.Nombre);
+    a.TicketActividades.Where(ta => ta.Ticket != null).Select(ta => ta.Ticket!.Folio).ToList(),
+a.ChatGrupoId,
+a.ChatGrupo?.Nombre,
+a.UbicacionId,
+a.Ubicacion?.Nombre);
     }
 }
 
