@@ -144,7 +144,7 @@ using (XImage logo = XImage.FromFile(rutaLogo))
        gfx.DrawString(
     "GRUPO ANDERSON'S",
     negrita,
-    XBrushes.DarkSlateBlue,
+    XBrushes.Black,
     Margen + 100,
     y + 5
 );
@@ -152,7 +152,7 @@ using (XImage logo = XImage.FromFile(rutaLogo))
 gfx.DrawString(
     "SOLICITUD DE PAGO DE GUARDIAS",
     titulo,
-    XBrushes.DarkSlateBlue,
+    XBrushes.Black,
     Margen + 100,
     y + 27
 );

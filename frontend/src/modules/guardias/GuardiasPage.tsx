@@ -25,6 +25,7 @@ import {
 import ModalConfirmarPago from "./components/ModalConfirmarPago";
 
 //DTOS
+
 const ESTADOS_ACTIVIDAD = {
   PENDIENTE: "PENDIENTE",
   COMPLETADA: "COMPLETADA",
@@ -595,9 +596,6 @@ export const GuardiasPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="ga-kpi-value">{guardias.length}</div>
-                  <div className="ga-kpi-trend ga-trend-up">
-                    ↑ 12% vs. mes anterior
-                  </div>
                 </div>
 
                 <div className="ga-kpi-card">
@@ -609,9 +607,6 @@ export const GuardiasPage: React.FC = () => {
                   </div>
                   <div className="ga-kpi-value">
                     {guardias.filter((g) => g.estado === "Activa").length}
-                  </div>
-                  <div className="ga-kpi-trend ga-trend-up">
-                    ↑ 8% vs. mes anterior
                   </div>
                 </div>
 
@@ -629,9 +624,6 @@ export const GuardiasPage: React.FC = () => {
                       ).length
                     }
                   </div>
-                  <div className="ga-kpi-trend ga-trend-down">
-                    ↓ 15% vs. mes anterior
-                  </div>
                 </div>
 
                 <div className="ga-kpi-card">
@@ -642,9 +634,6 @@ export const GuardiasPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="ga-kpi-value">96h</div>
-                  <div className="ga-kpi-trend ga-trend-up">
-                    ↑ 8% vs. mes anterior
-                  </div>
                 </div>
               </div>
             </div>
@@ -816,9 +805,11 @@ export const GuardiasPage: React.FC = () => {
                             "Sin asignar"}
                         </td>
                         <td>
-                          <span className={`ga-app-pill ga-pill-${g.estado}`}>
+                           <strong
+                          className={`badge-status ${getStatusClass(g.estadoPago)}`}
+                        >
                             {g.estadoPago}
-                          </span>
+                          </strong>
                         </td>
                         <td>
                           <div className="ga-table-actions">
