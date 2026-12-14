@@ -144,10 +144,13 @@ const exportarCSV = () => {
   ];
 
   const filas = guardiasFiltradas.map((guardia) => {
-    const registro = guardia as GuardiaDto & {
-      unidadNombre?: string;
-      departamentoNombre?: string;
-    };
+   const registro = guardia as GuardiaDto & {
+  unidadNombre?: string;
+  departamentoNombre?: string;
+  titulo?: string;
+  unidadNegocio?: string;
+  unidadNegocioNombre?: string;
+};
 
     return [
       registro.folio || `GUA-${registro.id}`,
@@ -155,8 +158,8 @@ const exportarCSV = () => {
       registro.usuarioEmail || "",
       registro.unidadNombre || "",
       registro.departamentoNombre || "",
-      registro.titulo || "",
-      registro.ubicacion || "",
+ registro.titulo || "",
+registro.unidadNegocioNombre || registro.unidadNegocio || "",
       registro.fecha?.slice(0, 10) || "",
       registro.estado || "",
       registro.estadoPago || "",
@@ -166,15 +169,17 @@ const exportarCSV = () => {
     ];
   });
 
-  const contenido = [
-    encabezados.map(protegerValorCSV).join(";"),
-    ...filas.map((fila) => fila.map(protegerValorCSV).join(";")),
-  ].join("\r\n");
 
-  const archivo = new Blob(
-    ["\uFEFF", contenido],
-    { type: "text/csv;charset=utf-8;" }
-  );
+const contenido = [
+  encabezados.map(protegerValorCSV).join(";"),
+  ...filas.map((fila) => fila.map(protegerValorCSV).join(";")),
+].join("\r\n");
+
+const archivo = new Blob(
+  ["\uFEFFsep=;\r\n", contenido],
+  { type: "text/csv;charset=utf-8;" }
+);
+
 
   const url = URL.createObjectURL(archivo);
   const enlace = document.createElement("a");
@@ -213,11 +218,11 @@ const exportarCSV = () => {
 
           <button
             type="button"
-            className="reporte-btn-volver"
+            className="ga-btn-cancel"
             onClick={() => navigate("/guardias")}
           >
-            <ArrowLeft size={17} />
-            Volver a guardias
+        
+            ← Volver a guardias
           </button>
         </header>
 
@@ -235,10 +240,10 @@ const exportarCSV = () => {
 
             <button
               type="button"
-              className="reporte-btn-limpiar"
+              className="ga-btn-limpiar"
               onClick={limpiarFiltros}
             >
-              <RefreshCw size={15} />
+              <RefreshCw size={12} />
               Limpiar filtros
             </button>
           </div>
@@ -389,8 +394,17 @@ const exportarCSV = () => {
                           guardia.usuarioAsignado ||
                           "No disponible"}
                       </td>
-                      <td>{guardia.titulo}</td>
-                      <td>{guardia.ubicacion}</td>
+                   <td>{guardia.titulo || "No disponible"}</td>
+<td>
+  {(guardia as GuardiaDto & {
+    unidadNegocioNombre?: string;
+    unidadNegocio?: string;
+  }).unidadNegocioNombre ||
+    (guardia as GuardiaDto & {
+      unidadNegocio?: string;
+    }).unidadNegocio ||
+    "No disponible"}
+</td>
                       <td>{obtenerFechaLocal(guardia.fecha)}</td>
                       <td>{guardia.estadoPago || "No disponible"}</td>
                       <td>{formatoMoneda(guardia.montoPago)}</td>
