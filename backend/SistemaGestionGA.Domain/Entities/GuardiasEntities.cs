@@ -14,6 +14,7 @@ public class Guardia
     public int Id { get; set; }
 
     public string Folio { get; set; } = string.Empty;
+    public string Titulo {get; set;} = string.Empty;
 
     // Colaborador que realiza la guardia
     public int UsuarioId { get; set; }

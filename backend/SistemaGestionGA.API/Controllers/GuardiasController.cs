@@ -1185,6 +1185,7 @@ await transaccion.CommitAsync(ct);
             var guardia = new Guardia
             {
                 Folio = folio,
+                Titulo = dto.Titulo.Trim(),
 
                 UsuarioId = usuario.Id,
                 NombreUsuario = usuario.NombreCompleto,
@@ -1300,6 +1301,7 @@ await transaccion.CommitAsync(ct);
         return new GuardiaDto(
             Id: g.Id,
             Folio: g.Folio,
+            Titulo: g.Titulo,
             UsuarioId: g.UsuarioId,
             UsuarioNombre:
                 g.Usuario?.NombreCompleto

@@ -14,6 +14,7 @@ namespace SistemaGestionGA.Application.DTOs;
 public record GuardiaDto(
     int Id,
     string Folio,
+    string Titulo,
     int UsuarioId,
     string UsuarioNombre,
     string UsuarioEmail,
@@ -41,6 +42,9 @@ IReadOnlyList<ActividadGeneralGuardiaDto>? ActividadesGenerales = null
 // =======================================================
 
 public record CrearGuardiaDto(
+    [Required, MaxLength(250)]
+    string Titulo,
+
     [Required]
     [Range(1, int.MaxValue)]
     int UnidadId,

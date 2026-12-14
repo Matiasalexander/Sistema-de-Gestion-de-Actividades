@@ -55,6 +55,9 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                     b.Property<int?>("EquipoId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("EsDeGuardia")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("EsRecurrente")
                         .HasColumnType("bit");
 
@@ -79,6 +82,9 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                     b.Property<DateOnly?>("FechaVencimiento")
                         .HasColumnType("date");
 
+                    b.Property<int?>("GuardiaId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("ModificadoPorId")
                         .HasColumnType("int");
 
@@ -96,6 +102,9 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("TiempoEstimadoMinutos")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TipoJornada")
                         .HasColumnType("int");
 
                     b.Property<string>("Titulo")
@@ -121,6 +130,8 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                     b.HasIndex("EstadoActividadId");
 
                     b.HasIndex("FaseProyectoId");
+
+                    b.HasIndex("GuardiaId");
 
                     b.HasIndex("PrioridadId");
 
@@ -819,6 +830,283 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("EstadosTicket");
+                });
+
+            modelBuilder.Entity("SistemaGestionGA.Domain.Entities.Guardia", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("DepartamentoId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("EsDiaFestivo")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("EsGuardiaAdicional")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("EsGuardiaExtraordinaria")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("EstadoPago")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("FechaCierreUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaConfirmacionPagoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaCreacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaFinUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaInicioUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaSolicitudPagoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Folio")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<TimeOnly?>("HoraFinTurno")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly?>("HoraInicioTurno")
+                        .HasColumnType("time");
+
+                    b.Property<decimal>("MontoPago")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("MotivoDiaFestivo")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("MotivoGuardiaAdicional")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("NombreUsuario")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ObservacionesEntrega")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<int>("UnidadId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartamentoId");
+
+                    b.HasIndex("EstadoPago");
+
+                    b.HasIndex("Fecha");
+
+                    b.HasIndex("Folio")
+                        .IsUnique();
+
+                    b.HasIndex("UnidadId");
+
+                    b.HasIndex("UsuarioId", "Fecha")
+                        .IsUnique();
+
+                    b.ToTable("Guardias", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaGestionGA.Domain.Entities.GuardiaActividad", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DetalleSeguimiento")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DuracionMinutos")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("FechaCreacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FolioTicketExterno")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("GuardiaId")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly>("HoraFin")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly>("HoraInicio")
+                        .HasColumnType("time");
+
+                    b.Property<bool>("RequiereSeguimientoLunes")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Solucion")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("TicketRelacionadoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TipoActividad")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuardiaId");
+
+                    b.HasIndex("RequiereSeguimientoLunes");
+
+                    b.HasIndex("TicketRelacionadoId");
+
+                    b.ToTable("GuardiasActividades", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaGestionGA.Domain.Entities.GuardiaCorte", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("DestinatariosCorreo")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("FechaCreacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaEnvioUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("FechaFin")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("FechaInicio")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Folio")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("GeneradoPorUsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Observaciones")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Folio")
+                        .IsUnique();
+
+                    b.HasIndex("GeneradoPorUsuarioId");
+
+                    b.HasIndex("FechaInicio", "FechaFin");
+
+                    b.ToTable("GuardiasCortes", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaGestionGA.Domain.Entities.GuardiaCorteDetalle", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ConfirmadoPorUsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EstadoPago")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("FechaConfirmacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("GuardiaCorteId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GuardiaId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("MontoSolicitado")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<bool>("PagoConfirmado")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConfirmadoPorUsuarioId");
+
+                    b.HasIndex("GuardiaId")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("GuardiaCorteId", "UsuarioId");
+
+                    b.ToTable("GuardiasCorteDetalles", (string)null);
                 });
 
             modelBuilder.Entity("SistemaGestionGA.Domain.Entities.HistorialAcceso", b =>
@@ -1761,6 +2049,10 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                         .HasForeignKey("FaseProyectoId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Guardia", "Guardia")
+                        .WithMany()
+                        .HasForeignKey("GuardiaId");
+
                     b.HasOne("SistemaGestionGA.Domain.Entities.Prioridad", "Prioridad")
                         .WithMany()
                         .HasForeignKey("PrioridadId")
@@ -1789,6 +2081,8 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                     b.Navigation("EstadoActividad");
 
                     b.Navigation("FaseProyecto");
+
+                    b.Navigation("Guardia");
 
                     b.Navigation("Prioridad");
 
@@ -2079,6 +2373,95 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                     b.Navigation("LiderUsuario");
 
                     b.Navigation("Unidad");
+                });
+
+            modelBuilder.Entity("SistemaGestionGA.Domain.Entities.Guardia", b =>
+                {
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Departamento", "Departamento")
+                        .WithMany()
+                        .HasForeignKey("DepartamentoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Unidad", "Unidad")
+                        .WithMany()
+                        .HasForeignKey("UnidadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Departamento");
+
+                    b.Navigation("Unidad");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("SistemaGestionGA.Domain.Entities.GuardiaActividad", b =>
+                {
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Guardia", "Guardia")
+                        .WithMany("Actividades")
+                        .HasForeignKey("GuardiaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Ticket", "TicketRelacionado")
+                        .WithMany()
+                        .HasForeignKey("TicketRelacionadoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Guardia");
+
+                    b.Navigation("TicketRelacionado");
+                });
+
+            modelBuilder.Entity("SistemaGestionGA.Domain.Entities.GuardiaCorte", b =>
+                {
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Usuario", "GeneradoPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("GeneradoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("GeneradoPorUsuario");
+                });
+
+            modelBuilder.Entity("SistemaGestionGA.Domain.Entities.GuardiaCorteDetalle", b =>
+                {
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Usuario", "ConfirmadoPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("ConfirmadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SistemaGestionGA.Domain.Entities.GuardiaCorte", "GuardiaCorte")
+                        .WithMany("Detalles")
+                        .HasForeignKey("GuardiaCorteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Guardia", "Guardia")
+                        .WithMany()
+                        .HasForeignKey("GuardiaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaGestionGA.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ConfirmadoPorUsuario");
+
+                    b.Navigation("Guardia");
+
+                    b.Navigation("GuardiaCorte");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("SistemaGestionGA.Domain.Entities.HistorialAcceso", b =>
@@ -2481,6 +2864,16 @@ namespace SistemaGestionGA.Infrastructure.Migrations
             modelBuilder.Entity("SistemaGestionGA.Domain.Entities.Equipo", b =>
                 {
                     b.Navigation("Integrantes");
+                });
+
+            modelBuilder.Entity("SistemaGestionGA.Domain.Entities.Guardia", b =>
+                {
+                    b.Navigation("Actividades");
+                });
+
+            modelBuilder.Entity("SistemaGestionGA.Domain.Entities.GuardiaCorte", b =>
+                {
+                    b.Navigation("Detalles");
                 });
 
             modelBuilder.Entity("SistemaGestionGA.Domain.Entities.Permiso", b =>

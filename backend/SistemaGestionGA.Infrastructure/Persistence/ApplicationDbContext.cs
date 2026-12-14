@@ -280,6 +280,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasKey(e => e.Id);
 
             entity.Property(e => e.Folio).HasMaxLength(60).IsRequired();
+            entity.Property(e => e.Titulo)
+    .HasMaxLength(250)
+    .IsRequired();
             entity.Property(e => e.Estado).HasMaxLength(30).IsRequired();
             entity.Property(e => e.EstadoPago).HasMaxLength(30).IsRequired();
             entity.Property(e => e.MotivoDiaFestivo).HasMaxLength(1000);
