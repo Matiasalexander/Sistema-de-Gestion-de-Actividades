@@ -124,6 +124,31 @@
   background-color: #ef4444;
   color: #ffffff;
 }
+.badge-status {
+  padding: 4px 8px;
+  border-radius: 22px;
+  color: white; /* Añadido para que el texto sea legible */
+  text-transform: capitalize; /* Opcional: para un mejor formato */
+  font-weight: bold;
+  font-size: 0.9em;
+}
+
+.badge-status.status-pendiente {
+  background-color: #e67817; 
+}
+
+.badge-status.status-solicitado {
+  background-color: #166bda; 
+}
+
+.badge-status.status-pagado {
+  background-color: #10e95c; 
+}
+
+.badge-status.status-default {
+    background-color: #95a5a6; 
+}
+
 
 .ga-sidebar-bottom {
   border-top: 1px solid rgba(255, 255, 255, 0.08);

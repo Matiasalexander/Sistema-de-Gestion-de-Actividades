@@ -3,8 +3,11 @@ using System.Globalization;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using SistemaGestionGA.Domain.Entities;
+using Microsoft.AspNetCore.Hosting;
+using System.IO;
 
 namespace SistemaGestionGA.API.Services;
+
 
 public interface IGuardiaCortePdfService
 {
@@ -20,6 +23,13 @@ public sealed class GuardiaCortePdfService : IGuardiaCortePdfService
     private const double AnchoPagina = 595;
     private const double AltoPagina = 842;
     private const double LimiteInferior = 785;
+
+    private readonly IWebHostEnvironment _environment;
+public GuardiaCortePdfService(IWebHostEnvironment environment)
+{
+    _environment = environment;
+    
+}
 
     public byte[] Generar(GuardiaCorte corte)
     {
@@ -45,6 +55,39 @@ public sealed class GuardiaCortePdfService : IGuardiaCortePdfService
 
         XGraphics gfx = XGraphics.FromPdfPage(pagina);
         double y = 40;
+
+       // ======================================================
+// LOGO CORPORATIVO
+// ======================================================
+
+string rutaLogo = Path.Combine(
+    _environment.ContentRootPath,
+    "..",
+    "..",
+    "frontend",
+    "src",
+    "img",
+    "logo-doc.png"
+);
+
+if (!File.Exists(rutaLogo))
+{
+    throw new FileNotFoundException(
+        "No se encontró el logo corporativo.",
+        rutaLogo
+    );
+}
+
+using (XImage logo = XImage.FromFile(rutaLogo))
+{
+    gfx.DrawImage(
+        logo,
+        Margen,
+        y - 15,
+        85,
+        45
+    );
+}
 
         void NuevaPagina()
         {
@@ -98,24 +141,23 @@ public sealed class GuardiaCortePdfService : IGuardiaCortePdfService
             y += 12;
         }
 
-        // ENCABEZADO
-        gfx.DrawString(
-            "GRUPO ANDERSON'S",
-            negrita,
-            XBrushes.DarkSlateBlue,
-            Margen,
-            y);
+       gfx.DrawString(
+    "GRUPO ANDERSON'S",
+    negrita,
+    XBrushes.Black,
+    Margen + 100,
+    y + 5
+);
 
-        y += 28;
+gfx.DrawString(
+    "SOLICITUD DE PAGO DE GUARDIAS",
+    titulo,
+    XBrushes.Black,
+    Margen + 100,
+    y + 27
+);
 
-        gfx.DrawString(
-            "SOLICITUD DE PAGO DE GUARDIAS",
-            titulo,
-            XBrushes.DarkSlateBlue,
-            Margen,
-            y);
-
-        y += 24;
+y += 65;
 
         Texto(
             $"Periodo: {corte.FechaInicio:dd/MM/yyyy} al {corte.FechaFin:dd/MM/yyyy}",
