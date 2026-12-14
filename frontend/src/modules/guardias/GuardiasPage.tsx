@@ -231,25 +231,18 @@ export const GuardiasPage: React.FC = () => {
   const crearGuardiaMutation = useMutation({
     mutationFn: (form: typeof nuevoForm) => {
       const payload: CreateGuardiaDto = {
-        titulo: form.titulo,
-        ubicacion: "",
-        fecha: form.fecha,
-        horaInicio: `${form.horaInicio}:00`,
-        horaFin: `${form.horaFin}:00`,
-        usuarioId: Number(form.usuarioId),
-        unidadId: Number(form.unidadId),
-        observaciones: form.observaciones,
-        esDiaFestivo: form.esDiaFestivo,
-        motivoDiaFestivo: form.esDiaFestivo
-          ? form.motivoDiaFestivo.trim()
-          : null,
-
-        // Autorización de guardia adicional
-        esGuardiaAdicional: guardiaAdicionalAutorizada,
-        motivoGuardiaAdicional: guardiaAdicionalAutorizada
-          ? motivoGuardiaAdicional.trim()
-          : null,
-      };
+  titulo: form.titulo.trim(),
+  unidadId: Number(form.unidadId),
+  fecha: form.fecha,
+  esDiaFestivo: form.esDiaFestivo,
+  motivoDiaFestivo: form.esDiaFestivo
+    ? form.motivoDiaFestivo.trim()
+    : null,
+  esGuardiaAdicional: guardiaAdicionalAutorizada,
+  motivoGuardiaAdicional: guardiaAdicionalAutorizada
+    ? motivoGuardiaAdicional.trim()
+    : null,
+};
       console.log("PAYLOAD GUARDIA:", payload);
       return apiFetch<GuardiaDto>("/api/guardias", {
         method: "POST",
@@ -371,7 +364,7 @@ export const GuardiasPage: React.FC = () => {
     return guardias.filter(
       (g) =>
         g.titulo.toLowerCase().includes(query) ||
-        g.ubicacion.toLowerCase().includes(query) ||
+       g.unidadNombre.toLowerCase().includes(query) ||
         (g.usuarioAsignado && g.usuarioAsignado.toLowerCase().includes(query)),
     );
   }, [guardias, busqueda]);
@@ -670,8 +663,7 @@ export const GuardiasPage: React.FC = () => {
                         <div className="ga-app-time">{g.fecha}</div>
                         <div className="ga-app-content">
                           <div className="ga-app-title">{g.titulo}</div>
-                          <div className="ga-app-location">{g.ubicacion}</div>
-                          <span className={`ga-app-pill ga-pill-${g.estado}`}>
+<div className="ga-app-location">{g.unidadNombre}</div>                          <span className={`ga-app-pill ga-pill-${g.estado}`}>
                             {g.usuarioNombre ||
                               g.usuarioAsignado ||
                               "Sin asignar"}
@@ -1095,6 +1087,19 @@ export const GuardiasPage: React.FC = () => {
             <div className="ga-modal-body">
               {/* Info General del Turno */}
               <div className="ga-detail-grid">
+                <div className="ga-detail-item">
+  <span className="ga-detail-label">Título:</span>
+  <span className="ga-detail-value">
+    {guardiaDetalle.titulo}
+  </span>
+</div>
+
+<div className="ga-detail-item">
+  <span className="ga-detail-label">Unidad:</span>
+  <span className="ga-detail-value">
+    {guardiaDetalle.unidadNombre}
+  </span>
+</div>
                 <div className="ga-detail-item">
                   <span className="ga-detail-label">Fecha:</span>
                   <span className="ga-detail-value">

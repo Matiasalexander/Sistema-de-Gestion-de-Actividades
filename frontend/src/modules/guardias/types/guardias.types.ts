@@ -2,7 +2,8 @@ export type EstadoGuardia = 'Activa' | 'Pendiente' | 'Completada' | 'Cancelada';
 export interface GuardiaDto {
     id: number;
     titulo: string;
-    ubicacion: string;
+    unidadId: number;
+unidadNombre: string;
     fecha: string;
     horaInicio?:string;
     horaFin?:string;
@@ -21,22 +22,15 @@ export interface GuardiaDto {
 motivoGuardiaAdicional?: string | null;
 montoPago: number;
 }
-export interface CreateGuardiaDto {
+  export interface CreateGuardiaDto {
     titulo: string;
     unidadId: number;
-    ubicacion: string;
     fecha: string;
-    horaInicio?: string;
-    horaFin?: string;
-    usuarioId: number;
-    observaciones?: string;
-    //guardias en día festivo
-   esDiaFestivo: boolean;
-motivoDiaFestivo?: string | null;
-    // Guardia adicional que recibirá detalle Guardia
-    esGuardiaAdicional?: boolean;
-    motivoGuardiaAdicional?: string | null;
-}
+    esDiaFestivo: boolean;
+    motivoDiaFestivo?:string | null;
+    esGuardiaAdicional: boolean;
+    motivoGuardiaAdicional?:string  | null;
+  }
 export interface DetalleGuardiaDto extends GuardiaDto {
   fechaCreacion?: string;
   creadoPor?: string;

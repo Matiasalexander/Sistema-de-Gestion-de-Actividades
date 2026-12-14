@@ -2,6 +2,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import ExcelJS from "exceljs";
 import {
   ArrowLeft,
   FileSpreadsheet,
@@ -116,84 +117,325 @@ export const ReportesGuardiasPage: React.FC = () => {
     setAnioSeleccionado("");
   };
 
-  const protegerValorCSV = (valor: unknown): string=> {
-    let texto = String(valor ?? "");
-      if (/^[\s]*[=+\-@]/.test(texto)) {
-    texto = `'${texto}`;
-  }
-   return `"${texto.replace(/"/g, '""')}"`;
-  };
 
-const exportarCSV = () => {
+const exportarExcel = async () => {
   if (hayRangoInvalido || guardiasFiltradas.length === 0) return;
 
+  const libro = new ExcelJS.Workbook();
+
+  libro.creator = "Sistema de Gestión GA";
+  libro.subject = "Reporte de guardias";
+  libro.title = "Reporte de Guardias GA";
+  libro.created = new Date();
+
+  const hoja = libro.addWorksheet("Reporte de guardias", {
+    views: [{ state: "frozen", ySplit: 6 }],
+  });
+
+  // =====================================================
+  // CONFIGURACIÓN GENERAL
+  // =====================================================
+
+  hoja.columns = [
+    { key: "colaborador", width: 28 },
+    { key: "correo", width: 38 },
+    { key: "unidad", width: 25 },
+    { key: "titulo", width: 30 },
+    { key: "fecha", width: 17 },
+    { key: "estado", width: 20 },
+    { key: "estadoPago", width: 20 },
+    { key: "monto", width: 20 },
+    { key: "tipo", width: 18 },
+    { key: "motivo", width: 42 },
+  ];
+
+  const ultimaColumna = "K";
+
+  // =====================================================
+  // ENCABEZADO CORPORATIVO
+  // =====================================================
+
+  hoja.mergeCells(`A1:${ultimaColumna}1`);
+
+  const titulo = hoja.getCell("A1");
+  titulo.value = "GRUPO ANDERSON'S";
+  titulo.font = {
+    name: "Arial",
+    size: 18,
+    bold: true,
+    color: { argb: "FFFFFFFF" },
+  };
+  titulo.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF17365D" },
+  };
+  titulo.alignment = {
+    horizontal: "center",
+    vertical: "middle",
+  };
+
+  hoja.getRow(1).height = 34;
+
+  hoja.mergeCells(`A2:${ultimaColumna}2`);
+
+  const subtitulo = hoja.getCell("A2");
+  subtitulo.value = "REPORTE DE GUARDIAS";
+  subtitulo.font = {
+    name: "Arial",
+    size: 13,
+    bold: true,
+    color: { argb: "FF17365D" },
+  };
+  subtitulo.alignment = {
+    horizontal: "center",
+    vertical: "middle",
+  };
+
+  hoja.getRow(2).height = 27;
+
+  // =====================================================
+  // RESUMEN
+  // =====================================================
+
+  const montoTotal = guardiasFiltradas.reduce(
+    (total, guardia) =>
+      total + Number(guardia.montoPago ?? 0),
+    0
+  );
+
+  hoja.mergeCells("A4:B4");
+  hoja.mergeCells("C4:D4");
+  hoja.mergeCells("E4:F4");
+  hoja.mergeCells("G4:H4");
+
+  hoja.getCell("A4").value = "TOTAL DE GUARDIAS";
+  hoja.getCell("C4").value = guardiasFiltradas.length;
+  hoja.getCell("E4").value = "MONTO TOTAL";
+  hoja.getCell("G4").value = montoTotal;
+
+  ["A4", "E4"].forEach((celda) => {
+    hoja.getCell(celda).font = {
+      bold: true,
+      color: { argb: "FFFFFFFF" },
+    };
+    hoja.getCell(celda).fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FF17365D" },
+    };
+  });
+
+  ["C4", "G4"].forEach((celda) => {
+    hoja.getCell(celda).font = {
+      bold: true,
+      color: { argb: "FF17365D" },
+      size: 12,
+    };
+    hoja.getCell(celda).fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFDCE6F1" },
+    };
+  });
+
+  hoja.getCell("C4").alignment = { horizontal: "center" };
+  hoja.getCell("G4").numFmt = '"$"#,##0.00';
+  hoja.getCell("G4").alignment = { horizontal: "center" };
+
+  // =====================================================
+  // ENCABEZADOS DE LA TABLA
+  // =====================================================
+
   const encabezados = [
-    "Folio",
     "Colaborador",
     "Correo electrónico",
     "Unidad",
-    "Departamento",
-    "Título",
-    "Ubicación",
-    "Fecha",
-    "Estado",
+    "Guardia",
+    "Fecha de guardia",
+    "Estado de guardia",
     "Estado de pago",
-    "Monto de pago",
+    "Monto de pago (MXN)",
     "Tipo de guardia",
     "Motivo de guardia adicional",
   ];
 
-  const filas = guardiasFiltradas.map((guardia) => {
-   const registro = guardia as GuardiaDto & {
-  unidadNombre?: string;
-  departamentoNombre?: string;
-  titulo?: string;
-  unidadNegocio?: string;
-  unidadNegocioNombre?: string;
-};
+  const filaEncabezados = hoja.getRow(6);
+  filaEncabezados.values = encabezados;
+  filaEncabezados.height = 32;
 
-    return [
-      registro.folio || `GUA-${registro.id}`,
-      registro.usuarioNombre || registro.usuarioAsignado || "",
-      registro.usuarioEmail || "",
-      registro.unidadNombre || "",
-      registro.departamentoNombre || "",
- registro.titulo || "",
-registro.unidadNegocioNombre || registro.unidadNegocio || "",
-      registro.fecha?.slice(0, 10) || "",
-      registro.estado || "",
-      registro.estadoPago || "",
-      Number(registro.montoPago ?? 0).toFixed(2),
-      registro.esGuardiaAdicional ? "Adicional" : "Principal",
-      registro.motivoGuardiaAdicional || "",
-    ];
+  filaEncabezados.eachCell((celda) => {
+    celda.font = {
+      bold: true,
+      color: { argb: "FFFFFFFF" },
+      name: "Arial",
+      size: 10,
+    };
+
+    celda.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FF17365D" },
+    };
+
+    celda.alignment = {
+      horizontal: "center",
+      vertical: "middle",
+      wrapText: true,
+    };
+
+    celda.border = {
+      bottom: {
+        style: "medium",
+        color: { argb: "FF4472C4" },
+      },
+    };
   });
 
+  // =====================================================
+  // REGISTROS
+  // =====================================================
 
-const contenido = [
-  encabezados.map(protegerValorCSV).join(";"),
-  ...filas.map((fila) => fila.map(protegerValorCSV).join(";")),
-].join("\r\n");
+  const guardiasOrdenadas = [...guardiasFiltradas].sort(
+    (a, b) => {
+      const fechaA = a.fecha?.slice(0, 10) || "";
+      const fechaB = b.fecha?.slice(0, 10) || "";
 
-const archivo = new Blob(
-  ["\uFEFFsep=;\r\n", contenido],
-  { type: "text/csv;charset=utf-8;" }
-);
+      return (
+        fechaB.localeCompare(fechaA) ||
+        (a.usuarioNombre || "").localeCompare(
+          b.usuarioNombre || "",
+          "es-MX"
+        )
+      );
+    }
+  );
 
+  guardiasOrdenadas.forEach((guardia, indice) => {
+    const fechaPartes = guardia.fecha
+      ?.slice(0, 10)
+      .split("-")
+      .map(Number);
+
+    const fechaExcel =
+      fechaPartes?.length === 3 &&
+      fechaPartes.every(Number.isFinite)
+        ? new Date(
+            fechaPartes[0],
+            fechaPartes[1] - 1,
+            fechaPartes[2]
+          )
+        : null;
+
+    const fila = hoja.addRow({
+      colaborador:
+        guardia.usuarioNombre ||
+        guardia.usuarioAsignado ||
+        "",
+      correo: guardia.usuarioEmail || "",
+      unidad: guardia.unidadNombre || "",
+      titulo: guardia.titulo || "",
+      fecha: fechaExcel,
+      estado: guardia.estado || "",
+      estadoPago: guardia.estadoPago || "",
+      monto: Number(guardia.montoPago ?? 0),
+      tipo: guardia.esGuardiaAdicional
+        ? "Adicional"
+        : "Principal",
+      motivo: guardia.motivoGuardiaAdicional || "",
+    });
+
+    fila.height = 23;
+
+    fila.eachCell((celda) => {
+      celda.font = {
+        name: "Arial",
+        size: 10,
+        color: { argb: "FF333333" },
+      };
+
+      celda.alignment = {
+        vertical: "middle",
+        wrapText: true,
+      };
+
+      celda.border = {
+        bottom: {
+          style: "thin",
+          color: { argb: "FFD9E2F3" },
+        },
+      };
+
+      if (indice % 2 === 1) {
+        celda.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FFF2F6FA" },
+        };
+      }
+    });
+
+    // Fecha real de Excel.
+    fila.getCell(6).numFmt = "dd/mm/yyyy";
+    fila.getCell(6).alignment = { horizontal: "center" };
+
+    // Importe numérico con formato monetario.
+    fila.getCell(9).numFmt = '"$"#,##0.00';
+    fila.getCell(9).alignment = { horizontal: "right" };
+  });
+
+  // =====================================================
+  // FILTROS Y CONFIGURACIÓN DE IMPRESIÓN
+  // =====================================================
+
+  const ultimaFila = hoja.rowCount;
+
+  hoja.autoFilter = {
+    from: "A6",
+    to: `K${ultimaFila}`,
+  };
+
+  hoja.pageSetup.orientation = "landscape";
+  hoja.pageSetup.fitToPage = true;
+  hoja.pageSetup.fitToWidth = 1;
+  hoja.pageSetup.fitToHeight = 0;
+  hoja.pageSetup.paperSize = 9;
+
+  hoja.pageSetup.margins = {
+    left: 0.25,
+    right: 0.25,
+    top: 0.5,
+    bottom: 0.5,
+    header: 0.2,
+    footer: 0.2,
+  };
+
+  // =====================================================
+  // DESCARGA
+  // =====================================================
+
+  const buffer = await libro.xlsx.writeBuffer();
+
+  const archivo = new Blob(
+    [buffer],
+    {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }
+  );
 
   const url = URL.createObjectURL(archivo);
   const enlace = document.createElement("a");
 
-  const fechaDescarga = new Date().toISOString().slice(0, 10);
+  const fechaDescarga = new Date().toLocaleDateString("en-CA");
 
   enlace.href = url;
-  enlace.download = `Reporte_Guardias_${fechaDescarga}.csv`;
+  enlace.download = `Reporte_Guardias_GA_${fechaDescarga}.xlsx`;
 
   document.body.appendChild(enlace);
   enlace.click();
   document.body.removeChild(enlace);
 
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
   const hayRangoInvalido =
@@ -326,7 +568,7 @@ const archivo = new Blob(
             <button
               type="button"
               className="reporte-btn-exportar"
-              onClick={exportarCSV}
+              onClick={exportarExcel}
               disabled={
                 isLoading || isError || isFetching || hayRangoInvalido  || guardiasFiltradas.length === 0
               }
@@ -374,10 +616,9 @@ const archivo = new Blob(
               <table className="reporte-tabla">
                 <thead>
                   <tr>
-                    <th>Folio</th>
                     <th>Colaborador</th>
                     <th>Título</th>
-                    <th>Ubicación</th>
+                    <th>Unidad</th>
                     <th>Fecha</th>
                     <th>Estado de pago</th>
                     <th>Monto</th>
@@ -388,23 +629,13 @@ const archivo = new Blob(
                 <tbody>
                   {guardiasFiltradas.map((guardia) => (
                     <tr key={guardia.id}>
-                      <td>{guardia.folio || `GUA-${guardia.id}`}</td>
                       <td>
                         {guardia.usuarioNombre ||
                           guardia.usuarioAsignado ||
                           "No disponible"}
                       </td>
                    <td>{guardia.titulo || "No disponible"}</td>
-<td>
-  {(guardia as GuardiaDto & {
-    unidadNegocioNombre?: string;
-    unidadNegocio?: string;
-  }).unidadNegocioNombre ||
-    (guardia as GuardiaDto & {
-      unidadNegocio?: string;
-    }).unidadNegocio ||
-    "No disponible"}
-</td>
+<td>{guardia.unidadNombre || "No disponible"}</td>
                       <td>{obtenerFechaLocal(guardia.fecha)}</td>
                       <td>{guardia.estadoPago || "No disponible"}</td>
                       <td>{formatoMoneda(guardia.montoPago)}</td>
