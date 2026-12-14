@@ -18,6 +18,7 @@ import { ChatPage } from "../modules/chat/ChatPage";
 import {GuardiasPage} from "../modules/guardias/GuardiasPage";
 import { esColaboradorSistemas } from "../auth/AuthContext";
 import { CortesGuardiaPage } from "../modules/guardias/CortesGuardiaPage";
+import {ReportesGuardiasPage} from "../modules/guardias/ReportesGuardiasPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -99,6 +100,16 @@ const ProtectedRoutes: React.FC = () => {
           )
         }
         />
+        <Route
+  path="/guardias/reportes"
+  element={
+    esColaboradorSistemas(usuario) ? (
+      <ReportesGuardiasPage />
+    ) : (
+      <Navigate to="/" replace />
+    )
+  }
+/>
         <Route path="/chat" element={<ChatPage />} />
         <Route
           path="/tableros"

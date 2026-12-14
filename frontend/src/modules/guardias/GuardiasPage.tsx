@@ -733,12 +733,17 @@ export const GuardiasPage: React.FC = () => {
                     </div>
                     <span>Ver cortes</span>
                   </button>
-                  <button type="button" className="ga-quick-btn">
-                    <div className="ga-quick-icon">
-                      <FileSpreadsheet color="green" />
-                    </div>
-                    <span>Reporte</span>
-                  </button>
+                 
+                 <button
+                 type="button"
+                 className="ga-quick-btn"
+                 onClick={()=>navigate("/guardias/reportes")}
+                 >
+                  <div className="ga-quick-icon">
+                    <FileSpreadsheet color="green"/>
+                  </div>
+                  Reportes
+                 </button>
                 </div>
               </div>
             </div>
