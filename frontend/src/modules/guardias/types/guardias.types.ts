@@ -27,6 +27,7 @@ montoPago: number;
   export interface CreateGuardiaDto {
     titulo: string;
     unidadId: number;
+    ubicacionId: number | null;
     fecha: string;
     esDiaFestivo: boolean;
     motivoDiaFestivo?:string | null;

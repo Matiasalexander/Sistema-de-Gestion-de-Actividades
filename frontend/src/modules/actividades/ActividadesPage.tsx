@@ -35,6 +35,11 @@ import {
 import { StatusBadge } from '../../components/StatusBadge';
 import { GuardiaDto } from '../guardias/types/guardias.types';
 
+interface UbicacionItem {
+  id:number, UnidadId:number,
+  unidadNombre:string, nombre: string, direccion?:string | null, activa:boolean;
+}
+
 export const ActividadesPage: React.FC = () => {
 
   //tiene permisos
@@ -56,6 +61,7 @@ export const ActividadesPage: React.FC = () => {
   const [descripcion, setDescripcion] = useState('');
   const [proyectoId, setProyectoId] = useState<number | undefined>(undefined);
   const [unidadId, setUnidadId] = useState<number>(unidadActivaId || 1);
+  const [ubicacionId, setUbicacionId] = useState<number | ''>('');
   const [prioridadId, setPrioridadId] = useState<number>(2);
   const [estadoActividadId, setEstadoActividadId] = useState<number>(1);
   const [fechaInicio, setFechaInicio] = useState(new Date().toISOString().slice(0, 10));
@@ -127,6 +133,18 @@ const { data: misGuardias = [] } = useQuery<GuardiaDto[]>({
     queryFn: () => apiFetch<UnidadItem[]>('/api/unidades'),
   });
 
+const {
+  data: ubicaciones = [],
+  isLoading: cargandoUbicaciones,
+} = useQuery<UbicacionItem[]>({
+  queryKey: ['ubicaciones', unidadId],
+  queryFn: () =>
+    apiFetch<UbicacionItem[]>(
+      `/api/unidades/${unidadId}/ubicaciones`
+    ),
+  enabled: modalNueva && unidadId > 0,
+});
+
   const { data: directorio = [] } = useQuery<UsuarioLista[]>({
     queryKey: ['directorio'],
     queryFn: () => apiFetch<UsuarioLista[]>('/api/usuarios/directorio'),
@@ -197,6 +215,7 @@ const crearActividadMutation = useMutation({
 
         // 👇 LA PROPIEDAD CLAVE, AHORA EN LA POSICIÓN CORRECTA (AL FINAL) 👇
         guardiaId: guardiaAsociada ? guardiaAsociada.id : null,
+        ubicacionId: ubicacionId === '' ? null : ubicacionId,
       }),
     }),
   onSuccess: () => {
@@ -370,7 +389,8 @@ const crearActividadMutation = useMutation({
               setTitulo('');
               setDescripcion('');
               setUnidadId(unidadActivaId || unidades[0]?.id || 1);
-              setProyectoId(proyectos[0]?.id);
+setUbicacionId('');
+setProyectoId(proyectos[0]?.id);
               setResponsablesIds(usuario ? [usuario.id] : []);
               setModalNueva(true);
             }}
@@ -1039,7 +1059,10 @@ const crearActividadMutation = useMutation({
                 <label className="block font-semibold mb-1">Unidad de Negocio</label>
                 <select
                   value={unidadId}
-                  onChange={(e) => setUnidadId(Number(e.target.value))}
+                 onChange={(e) => {
+  setUnidadId(Number(e.target.value));
+  setUbicacionId('');
+}}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
                 >
                   {unidades.map((u) => (
@@ -1049,6 +1072,44 @@ const crearActividadMutation = useMutation({
                   ))}
                 </select>
               </div>
+              <div>
+  <label className="block font-semibold mb-1">
+    Ubicación
+  </label>
+
+  <select
+    value={ubicacionId}
+    onChange={(e) =>
+      setUbicacionId(
+        e.target.value ? Number(e.target.value) : ''
+      )
+    }
+    disabled={cargandoUbicaciones || ubicaciones.length === 0}
+    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-50"
+  >
+    <option value="">
+      {cargandoUbicaciones
+        ? 'Cargando ubicaciones...'
+        : ubicaciones.length === 0
+          ? 'Sin ubicaciones activas'
+          : 'Seleccionar ubicación (opcional)'}
+    </option>
+
+    {ubicaciones
+      .filter((ubicacion) => ubicacion.activa)
+      .map((ubicacion) => (
+        <option key={ubicacion.id} value={ubicacion.id}>
+          {ubicacion.nombre}
+        </option>
+      ))}
+  </select>
+
+  {ubicaciones.length === 0 && !cargandoUbicaciones && (
+    <p className="text-[10px] text-amber-600 mt-1">
+      Esta unidad todavía no tiene ubicaciones activas registradas.
+    </p>
+  )}
+</div>
               <div>
                 <label className="block font-semibold mb-1">Proyecto Asociado (Opcional)</label>
                 <select
