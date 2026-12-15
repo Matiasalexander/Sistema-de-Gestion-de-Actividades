@@ -4,6 +4,8 @@ export interface GuardiaDto {
     titulo: string;
     unidadId: number;
 unidadNombre: string;
+ubicacionId?:number  | null;
+ubicacionNombre?:string | null;
     fecha: string;
     horaInicio?:string;
     horaFin?:string;

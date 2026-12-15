@@ -140,6 +140,7 @@ const exportarExcel = async () => {
     { key: "colaborador", width: 28 },
     { key: "correo", width: 38 },
     { key: "unidad", width: 25 },
+    {key: "ubicacion", width: 28},
     { key: "titulo", width: 30 },
     { key: "fecha", width: 17 },
     { key: "estado", width: 20 },
@@ -251,6 +252,7 @@ const exportarExcel = async () => {
     "Colaborador",
     "Correo electrónico",
     "Unidad",
+    "Ubicación",
     "Guardia",
     "Fecha de guardia",
     "Estado de guardia",
@@ -334,6 +336,8 @@ const exportarExcel = async () => {
         "",
       correo: guardia.usuarioEmail || "",
       unidad: guardia.unidadNombre || "",
+  ubicacion: guardia.ubicacionNombre || "Sin ubicación",
+
       titulo: guardia.titulo || "",
       fecha: fechaExcel,
       estado: guardia.estado || "",
@@ -376,12 +380,13 @@ const exportarExcel = async () => {
     });
 
     // Fecha real de Excel.
-    fila.getCell(6).numFmt = "dd/mm/yyyy";
-    fila.getCell(6).alignment = { horizontal: "center" };
+// Fecha real de Excel.
+fila.getCell(6).numFmt = "dd/mm/yyyy";
+fila.getCell(6).alignment = { horizontal: "center" };
 
-    // Importe numérico con formato monetario.
-    fila.getCell(9).numFmt = '"$"#,##0.00';
-    fila.getCell(9).alignment = { horizontal: "right" };
+// Importe numérico con formato monetario.
+fila.getCell(9).numFmt = '"$"#,##0.00';
+fila.getCell(9).alignment = { horizontal: "right" };
   });
 
   // =====================================================
@@ -619,6 +624,7 @@ const exportarExcel = async () => {
                     <th>Colaborador</th>
                     <th>Título</th>
                     <th>Unidad</th>
+                    <th>Ubicación</th>
                     <th>Fecha</th>
                     <th>Estado de pago</th>
                     <th>Monto</th>
@@ -635,8 +641,11 @@ const exportarExcel = async () => {
                           "No disponible"}
                       </td>
                    <td>{guardia.titulo || "No disponible"}</td>
+
 <td>{guardia.unidadNombre || "No disponible"}</td>
-                      <td>{obtenerFechaLocal(guardia.fecha)}</td>
+
+<td>{guardia.ubicacionNombre || "Sin ubicación"}</td>
+<td>{obtenerFechaLocal(guardia.fecha)}</td>
                       <td>{guardia.estadoPago || "No disponible"}</td>
                       <td>{formatoMoneda(guardia.montoPago)}</td>
                       <td>

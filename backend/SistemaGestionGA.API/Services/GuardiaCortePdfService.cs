@@ -245,11 +245,13 @@ y += 65;
             VerificarEspacio(25);
 
             // Encabezados de tabla
-            gfx.DrawString("Fecha", pequena, XBrushes.DarkSlateBlue, 42, y);
-            gfx.DrawString("Unidad", pequena, XBrushes.DarkSlateBlue, 225, y);
-            gfx.DrawString("Tipo", pequena, XBrushes.DarkSlateBlue, 345, y);
-            gfx.DrawString("Importe", pequena, XBrushes.DarkSlateBlue, 415, y);
-            y += 15;
+// Encabezados de tabla
+gfx.DrawString("Fecha", pequena, XBrushes.DarkSlateBlue, 42, y);
+gfx.DrawString("Unidad", pequena, XBrushes.DarkSlateBlue, 155, y);
+gfx.DrawString("Ubicación", pequena, XBrushes.DarkSlateBlue, 275, y);
+gfx.DrawString("Tipo", pequena, XBrushes.DarkSlateBlue, 405, y);
+gfx.DrawString("Importe", pequena, XBrushes.DarkSlateBlue, 470, y);
+y += 15;
 
             gfx.DrawLine(
                 XPens.LightGray,
@@ -276,36 +278,42 @@ y += 65;
                     continue;
                 }
 
-                gfx.DrawString(
-                    guardia.Fecha.ToString("dd/MM/yyyy"),
-                    pequena,
-                    XBrushes.Black,
-                    42,
-                    y);
+gfx.DrawString(
+    guardia.Fecha.ToString("dd/MM/yyyy"),
+    pequena,
+    XBrushes.Black,
+    42,
+    y);
 
-                gfx.DrawString(
-                    guardia.Unidad?.Nombre ?? "Sin unidad",
-                    pequena,
-                    XBrushes.Black,
-                    225,
-                    y);
+gfx.DrawString(
+    guardia.Unidad?.Nombre ?? "Sin unidad",
+    pequena,
+    XBrushes.Black,
+    155,
+    y);
 
-                gfx.DrawString(
-                    guardia.EsGuardiaAdicional ? "Adicional" : "Principal",
-                    pequena,
-                    XBrushes.Black,
-                    345,
-                    y);
+gfx.DrawString(
+    guardia.Ubicacion?.Nombre ?? "Sin ubicación",
+    pequena,
+    XBrushes.Black,
+    275,
+    y);
 
-                gfx.DrawString(
-                    detalle.MontoSolicitado.ToString("C2", Cultura),
-                    pequena,
-                    XBrushes.Black,
-                    415,
-                    y);
+gfx.DrawString(
+    guardia.EsGuardiaAdicional ? "Adicional" : "Principal",
+    pequena,
+    XBrushes.Black,
+    405,
+    y);
 
+gfx.DrawString(
+    detalle.MontoSolicitado.ToString("C2", Cultura),
+    pequena,
+    XBrushes.Black,
+    470,
+    y);
 
-                y += 17;
+y += 17;
             }
 
             y += 8;

@@ -33,8 +33,10 @@ public record GuardiaDto(
     decimal MontoPago,
     int TotalActividades,
     DateTime FechaCreacionUtc,
-    IReadOnlyList<GuardiaActividadDto>? Actividades = null,
-IReadOnlyList<ActividadGeneralGuardiaDto>? ActividadesGenerales = null
+IReadOnlyList<GuardiaActividadDto>? Actividades = null,
+IReadOnlyList<ActividadGeneralGuardiaDto>? ActividadesGenerales = null,
+int? UbicacionId = null,
+string? UbicacionNombre = null
 );
 
 // =======================================================
@@ -59,8 +61,10 @@ public record CrearGuardiaDto(
 
     bool EsGuardiaAdicional,
 
-    [MaxLength(1000)]
-    string? MotivoGuardiaAdicional
+[MaxLength(1000)]
+string? MotivoGuardiaAdicional,
+
+int? UbicacionId = null
 );
 
 // =======================================================
@@ -158,7 +162,9 @@ public record GuardiaCorteGuardiaPreviewDto(
     DateOnly Fecha,
     string UnidadNombre,
     bool EsGuardiaAdicional,
-    decimal MontoPago
+    decimal MontoPago,
+    int? UbicacionId = null,
+    string? UbicacionNombre = null
 ); //DETALLE PREVIEW DE CADA GUARDIA
 //UNO DEPENDE DEL OTRO NO ELIMINAR
 
@@ -215,6 +221,7 @@ public record GuardiaCorteDetalleDto(
     int TotalGuardias,
     int TotalColaboradores,
     decimal MontoTotal,
+    
     IReadOnlyList<GuardiaCorteColaboradorDetalleDto> Colaboradores
 );
 
@@ -244,5 +251,7 @@ public record GuardiaCorteGuardiaDetalleDto(
     decimal MontoSolicitado,
     string EstadoPago,
     bool PagoConfirmado,
-    DateTime? FechaConfirmacionUtc
+    DateTime? FechaConfirmacionUtc,
+    int? UbicacionId = null,
+    string? UbicacionNombre = null
 );
