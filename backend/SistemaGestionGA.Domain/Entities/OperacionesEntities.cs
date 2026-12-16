@@ -104,6 +104,10 @@ public class ProyectoIntegrante
 public class Actividad
 {
     public Guardia? Guardia { get; set; }
+    public int? CreadoPorId { get; set; }
+public Usuario? CreadoPor { get; set; }
+
+public int? ModificadoPorId { get; set; }
     public int Id { get; set; }
     public string Codigo { get; set; } = string.Empty;
     public int? ProyectoId { get; set; }

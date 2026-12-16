@@ -174,6 +174,8 @@ public record ActividadDto(
     int TotalChecklist,
     int ChecklistCompletados,
     DateTime FechaCreacionUtc,
+    int? CreadoPorId,
+string? CreadoPorNombre,
     IReadOnlyList<ActividadAsignadoDto> Asignados,
     IReadOnlyList<ChecklistItemDto> Checklists,
     IReadOnlyList<DependenciaActividadDto> Dependencias,

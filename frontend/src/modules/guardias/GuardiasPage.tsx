@@ -961,7 +961,7 @@ export const GuardiasPage: React.FC = () => {
                       ? "Cargando ubicaciones..."
                       : ubicaciones.filter((u) => u.activa).length === 0
                         ? "Sin ubicaciones activas"
-                        : "Seleccionar ubicación (opcional)"}
+                        : "Seleccionar ubicación"}
                   </option>
 
                   {ubicaciones

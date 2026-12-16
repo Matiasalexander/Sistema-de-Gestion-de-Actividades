@@ -1055,6 +1055,7 @@ setProyectoId(proyectos[0]?.id);
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
+
               <div>
                 <label className="block font-semibold mb-1">Unidad de Negocio</label>
                 <select
@@ -1092,7 +1093,7 @@ setProyectoId(proyectos[0]?.id);
         ? 'Cargando ubicaciones...'
         : ubicaciones.length === 0
           ? 'Sin ubicaciones activas'
-          : 'Seleccionar ubicación (opcional)'}
+          : 'Seleccionar ubicación)'}
     </option>
 
     {ubicaciones
