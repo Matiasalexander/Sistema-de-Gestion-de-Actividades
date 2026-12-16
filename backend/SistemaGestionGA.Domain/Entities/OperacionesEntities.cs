@@ -104,10 +104,6 @@ public class ProyectoIntegrante
 public class Actividad
 {
     public Guardia? Guardia { get; set; }
-    public int? CreadoPorId { get; set; }
-public Usuario? CreadoPor { get; set; }
-
-public int? ModificadoPorId { get; set; }
     public int Id { get; set; }
     public string Codigo { get; set; } = string.Empty;
     public int? ProyectoId { get; set; }
@@ -140,8 +136,10 @@ public int? ModificadoPorId { get; set; }
     public bool Archivada { get; set; }
     public int? ChatGrupoId { get; set; }
     public ChatGrupo? ChatGrupo { get; set; }
-    public int? CreadoPorId { get; set; }
-    public int? ModificadoPorId { get; set; }
+public int? CreadoPorId { get; set; }
+public Usuario? CreadoPor { get; set; }
+
+public int? ModificadoPorId { get; set; }
     public DateTime FechaCreacionUtc { get; set; } = DateTime.UtcNow;
     public DateTime? FechaModificacionUtc { get; set; }
 

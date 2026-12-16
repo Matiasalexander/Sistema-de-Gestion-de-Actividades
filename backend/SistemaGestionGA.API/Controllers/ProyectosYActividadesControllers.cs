@@ -1013,6 +1013,7 @@ var consecutivo = await db.Actividades.CountAsync(ct) + 1;
             .Include(a => a.Departamento)
             .Include(a => a.Equipo)
             .Include(a => a.Prioridad)
+            .Include(a => a.CreadoPor)
             .Include(a => a.EstadoActividad)
             .Include(a => a.Subtareas).ThenInclude(s => s.EstadoActividad)
             .Include(a => a.Asignados).ThenInclude(asig => asig.Usuario)
@@ -1069,10 +1070,12 @@ var consecutivo = await db.Actividades.CountAsync(ct) + 1;
             estaVencida,
             subtareasActivas.Count,
             subtareasActivas.Count(s => s.EstadoActividad?.Codigo == "COMPLETADA"),
-            a.Checklists.Count,
-            a.Checklists.Count(c => c.Completado),
-            a.FechaCreacionUtc,
-            a.Asignados.Where(x => x.Usuario != null).Select(x => new ActividadAsignadoDto(
+      a.Checklists.Count,
+a.Checklists.Count(c => c.Completado),
+a.FechaCreacionUtc,
+a.CreadoPorId,
+a.CreadoPor?.NombreCompleto,
+a.Asignados.Where(x => x.Usuario != null).Select(x => new ActividadAsignadoDto(
                 x.UsuarioId, x.Usuario!.NombreCompleto, x.Usuario.Email, x.EsPrincipal)).ToList(),
             a.Checklists.OrderBy(c => c.Orden).Select(c => new ChecklistItemDto(
                 c.Id, c.ActividadId, c.Titulo, c.Orden, c.Completado, c.FechaCompletadoUtc)).ToList(),
