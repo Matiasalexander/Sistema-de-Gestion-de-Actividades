@@ -124,31 +124,31 @@
   background-color: #ef4444;
   color: #ffffff;
 }
+
 .badge-status {
   padding: 4px 8px;
   border-radius: 22px;
-  color: white; /* Añadido para que el texto sea legible */
-  text-transform: capitalize; /* Opcional: para un mejor formato */
+  color: white;
+  text-transform: capitalize;
   font-weight: bold;
   font-size: 0.9em;
 }
 
 .badge-status.status-pendiente {
-  background-color: #e67817; 
+  background-color: #e67817;
 }
 
 .badge-status.status-solicitado {
-  background-color: #166bda; 
+  background-color: #166bda;
 }
 
 .badge-status.status-pagado {
-  background-color: #10e95c; 
+  background-color: #10e95c;
 }
 
 .badge-status.status-default {
-    background-color: #95a5a6; 
+  background-color: #95a5a6;
 }
-
 
 .ga-sidebar-bottom {
   border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -462,7 +462,7 @@
   cursor: pointer;
   position: relative;
   transition: all 0.15s ease;
-    min-width: 0;
+  min-width: 0;
   width: 100%;
   overflow: hidden;
 }
@@ -479,7 +479,7 @@
 }
 
 .ga-cell-active {
-  background-color:#0F172A;
+  background-color: #0F172A;
   color: #ffffff !important;
   font-weight: 700;
   border-color: var(--ga-blue);
@@ -614,10 +614,9 @@
   display: inline-block;
 }
 
-.ga-pill-Pagado{ background-color: #dcfce7; color: #15803d; }
+.ga-pill-Pagado { background-color: #dcfce7; color: #15803d; }
 .ga-pill-Pendiente { background-color: #fef3c7; color: #b45309; }
-.ga-pill-Solicitado{ background-color: #fef3c7; color: #696be9; }
-
+.ga-pill-Solicitado { background-color: #fef3c7; color: #696be9; }
 
 .ga-app-avatar {
   width: 32px;
@@ -692,6 +691,7 @@
 
 .ga-table-wrapper {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .ga-table {
@@ -728,16 +728,16 @@
 }
 
 .ga-btn-confirmar-pago {
-    padding: 6px 12px;
-
+  padding: 6px 12px;
   background: red;
   color: white;
-    border: 1px solid var(--ga-border);
+  border: 1px solid var(--ga-border);
   border-radius: 6px;
   font-size: 0.78rem;
   cursor: pointer;
 }
-.ga-btn-confirmar-pago:hover{
+
+.ga-btn-confirmar-pago:hover {
   background: rgba(255, 0, 0, 0.637);
 }
 
@@ -755,6 +755,7 @@
   align-items: center;
   justify-content: center;
   z-index: 1000;
+  padding: 16px;
 }
 
 .ga-modal-card {
@@ -763,6 +764,8 @@
   padding: 28px;
   width: 90%;
   max-width: 500px;
+  max-height: 90vh;
+  overflow-y: auto;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
 }
 
@@ -845,7 +848,7 @@
 
 .ga-btn-guardar {
   padding: 10px 18px;
-  background-color:#0F172A;
+  background-color: #0F172A;
   color: #ffffff;
   border: none;
   border-radius: var(--ga-radius-sm);
@@ -853,7 +856,8 @@
   font-weight: 600;
   font-size: 0.85rem;
 }
-.ga-btn-guardar:hover{
+
+.ga-btn-guardar:hover {
   background: var(--ga-blue);
 }
 
@@ -893,20 +897,22 @@
   color: #ef4444;
 }
 
-/*CLASE NUEVA PARA EL MODAL DE DETALLE*/
+/* CLASE NUEVA PARA EL MODAL DE DETALLE */
 .ga-modal-card-lg {
-    max-width: 650px;
+  max-width: 650px;
 }
+
 .ga-detail-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    background-color: var(--ga-border-light);
-    padding: 14px;
-    border-radius: var(--ga-radius-sm);
-    margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  background-color: var(--ga-border-light);
+  padding: 14px;
+  border-radius: var(--ga-radius-sm);
+  margin-bottom: 20px;
 }
-/*Sección de actividades*/
+
+/* Sección de actividades */
 .ga-activities-header {
   display: flex;
   align-items: center;
@@ -923,12 +929,14 @@
 .ga-activities-title {
   margin: 0;
 }
+
 .ga-activities-header h4 {
-    margin: 0;
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: var(--ga-ink-primary);
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ga-ink-primary);
 }
+
 .ga-add-activity-row {
   display: flex;
   gap: 8px;
@@ -1009,12 +1017,14 @@
   flex-direction: column;
   gap: 4px;
 }
+
 .ga-activity-top-row {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
 }
+
 .ga-activity-estado {
   font-size: 0.72rem;
   font-weight: 700;
@@ -1040,6 +1050,7 @@
   background-color: var(--ga-border-light);
   color: var(--ga-ink-secondary);
 }
+
 .ga-activity-title {
   font-size: 0.85rem;
   font-weight: 600;
@@ -1068,14 +1079,16 @@
 }
 
 .badge-df {
-    background: #f59f0b8e;
-    border-radius: 8px;
-    justify-content: center;
+  background: #f59f0b8e;
+  border-radius: 8px;
+  justify-content: center;
 }
+
 .badge-df small {
-    margin: 8px;
-   text-align: center;
+  margin: 8px;
+  text-align: center;
 }
+
 /* Contenedor de nombres dentro del día del calendario */
 .ga-calendar-guardias {
   text-align: center;
@@ -1103,11 +1116,9 @@
 /* Guardia principal */
 .ga-calendar-guardia-principal {
   background-color: red;
-  
   color: white;
   margin-bottom: 4px;
 }
-
 
 /* Guardia adicional */
 .ga-calendar-guardia-adicional {
@@ -1122,6 +1133,7 @@
   font-weight: 600;
   padding-left: 3px;
 }
+
 /* =========================================================
    RESPONSIVE - ESTRUCTURA GENERAL
    ========================================================= */
@@ -1148,6 +1160,7 @@
 .ga-dashboard-content {
   grid-template-columns: minmax(0, 1fr) 340px;
 }
+
 @media (max-width: 1100px) {
   .ga-sidebar {
     width: 210px;
@@ -1173,5 +1186,196 @@
 
   .ga-search {
     width: 240px;
+  }
+}
+
+/* Tablet y pantallas medianas */
+@media (max-width: 900px) {
+  .ga-layout {
+    flex-direction: column;
+  }
+
+  .ga-sidebar {
+    width: 100%;
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  .ga-brand {
+    margin-bottom: 8px;
+    padding-left: 4px;
+    font-size: 1.2rem;
+  }
+
+  .ga-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .ga-nav-item {
+    width: auto;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+
+  .ga-badge {
+    margin-left: 4px;
+  }
+
+  .ga-sidebar-bottom {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    gap: 10px;
+  }
+
+  .ga-main {
+    padding: 20px 18px;
+  }
+
+  .ga-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .ga-topbar-actions {
+    flex-wrap: wrap;
+  }
+
+  .ga-search {
+    flex: 1 1 200px;
+    width: auto;
+  }
+
+  .ga-dashboard-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .ga-card-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .ga-calendar-controls {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .ga-calendar-cell {
+    aspect-ratio: auto;
+    min-height: 76px;
+    padding: 6px 4px;
+    justify-content: flex-start;
+  }
+}
+
+/* Móvil */
+@media (max-width: 640px) {
+  .ga-main {
+    padding: 16px 12px;
+  }
+
+  .ga-topbar-title h1 {
+    font-size: 1.35rem;
+  }
+
+  .ga-topbar-actions {
+    gap: 8px;
+  }
+
+  .ga-search {
+    flex: 1 1 100%;
+  }
+
+  .ga-btn-primary {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 10px 14px;
+  }
+
+  .ga-card {
+    padding: 14px;
+    border-radius: 12px;
+  }
+
+  .ga-kpi-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .ga-kpi-value {
+    font-size: 1.3rem;
+  }
+
+  .ga-quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ga-calendar-weekdays {
+    font-size: 0.7rem;
+  }
+
+  .ga-calendar-grid {
+    gap: 4px;
+  }
+
+  .ga-calendar-cell {
+    min-height: 62px;
+    padding: 4px 2px;
+    font-size: 0.78rem;
+  }
+
+  .ga-calendar-guardia {
+    font-size: 8.5px;
+    padding: 2px;
+  }
+
+  .ga-appointment-item {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .ga-table th,
+  .ga-table td {
+    padding: 10px 12px;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  .ga-modal-card,
+  .ga-modal-card-lg {
+    width: 100%;
+    padding: 20px 16px;
+    border-radius: 12px;
+  }
+
+  .ga-form-row,
+  .ga-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ga-add-activity-row {
+    flex-direction: column;
+  }
+
+  .ga-activity-top-row {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ga-modal-footer {
+    flex-direction: column-reverse;
+  }
+
+  .ga-modal-footer button {
+    width: 100%;
+    justify-content: center;
   }
 }
