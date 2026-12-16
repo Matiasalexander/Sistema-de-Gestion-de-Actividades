@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { apiFetch, UsuarioLista, type UnidadItem } from "../../services/api";
+import ModalNuevaActividad from "../../modules/guardias/components/ModalNuevaActividad";
 import "../../styles/GuardiasPage.css";
 import {
   GuardiaDto,
@@ -39,6 +40,7 @@ const getEstadoActividadClass = (estado?:string):string=>{
   if (!estado) return "ga-estado-default";
   return ESTILO_ESTADO_ACTIVIDAD[estado.toUpperCase()]??"ga-estado-default";
 }
+
 //ESTADOS CORTE
 const ESTADOS_CORTE = {
   PENDIENTE: "PENDIENTE",
@@ -74,6 +76,8 @@ const formatearFechaLocal = (fecha: Date): string => {
 };
 
 export const GuardiasPage: React.FC = () => {
+  const [modalNuevaActividadAbierto, setModalNuevaActividadAbierto] =
+  useState(false);
   const getStatusClass = (estado: string) => {
     const estadoNormalizado = estado.toLowerCase();
     const clases = ["status-pendiente", "status-solicitado", "status-pagado"];
@@ -744,18 +748,17 @@ export const GuardiasPage: React.FC = () => {
                     </div>
                     <span>Mis guardias</span>
                   </button>
-
-                  <button
-                    type="button"
-                    className="ga-quick-btn"
-                    onClick={() => setModalCrearAbierto(true)}
-                  >
-                    <div className="ga-quick-icon">
-                      <SquarePlus color="blue" />
-                    </div>
-                    <span>Nueva guardia</span>
-                  </button>
-                  <button
+                <button
+  type="button"
+  className="ga-quick-btn"
+  onClick={() => setModalNuevaActividadAbierto(true)}
+>
+  <div className="ga-quick-icon">
+    <SquarePlus color="blue" />
+  </div>
+  <span>Nueva actividad</span>
+</button>
+ <button
                     type="button"
                     className="ga-quick-btn"
                     onClick={() => navigate("/guardias/cortes")}
@@ -1303,6 +1306,11 @@ export const GuardiasPage: React.FC = () => {
           }
         }}
       />
+      <ModalNuevaActividad
+  abierto={modalNuevaActividadAbierto}
+  onCerrar={() => setModalNuevaActividadAbierto(false)}
+/>
     </div>
+    
   );
 };

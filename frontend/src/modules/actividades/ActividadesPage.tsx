@@ -652,6 +652,40 @@ setProyectoId(proyectos[0]?.id);
                 </div>
                 <h2 className="text-lg font-bold mt-1">{actividadActiva.titulo}</h2>
                 <p className="text-xs text-slate-500 mt-1">{actividadActiva.descripcion}</p>
+             <div className="mt-3 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50">
+  <div className="text-[10px] uppercase tracking-wider font-bold text-blue-600 dark:text-blue-400 mb-2">
+    Colaborador asignado
+  </div>
+
+  <div className="flex flex-wrap gap-2">
+    {actividadActiva.asignados?.length ? (
+      actividadActiva.asignados.map((colaborador) => (
+        <div
+          key={colaborador.usuarioId}
+          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-700"
+        >
+          <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
+            {colaborador.nombreCompleto.charAt(0).toUpperCase()}
+          </div>
+
+          <div>
+            <p className="font-semibold text-xs text-slate-800 dark:text-slate-100">
+              {colaborador.nombreCompleto}
+            </p>
+
+            <p className="text-[10px] text-slate-500">
+              {colaborador.esPrincipal ? 'Responsable principal' : 'Colaborador'}
+            </p>
+          </div>
+        </div>
+      ))
+    ) : (
+      <p className="text-xs text-slate-500">
+        No hay colaboradores asignados.
+      </p>
+    )}
+  </div>
+</div>
               </div>
               <div className="flex items-center gap-2">
                 {tienePermiso('actividades.eliminar') && (
@@ -1037,6 +1071,7 @@ setProyectoId(proyectos[0]?.id);
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg p-6 space-y-4 text-xs">
             <h3 className="text-base font-bold">Registrar Nueva Actividad</h3>
+          
             <div>
               <label className="block font-semibold mb-1">Título de la Actividad</label>
               <input
@@ -1054,6 +1089,34 @@ setProyectoId(proyectos[0]?.id);
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent"
               />
             </div>
+             <div>
+  <label className="block font-semibold mb-1">
+    Colaborador
+  </label>
+
+  <select
+    value={responsablesIds[0] ?? usuario?.id ?? ''}
+    onChange={(e) => {
+      const id = Number(e.target.value);
+      setResponsablesIds(id ? [id] : []);
+    }}
+    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+  >
+    {usuario && !directorio.some(u => u.id === usuario.id) && (
+      <option value={usuario.id}>
+        {usuario.nombreCompleto}
+      </option>
+    )}
+
+    {directorio
+      .filter(u => u.activo)
+      .map(u => (
+        <option key={u.id} value={u.id}>
+          {u.nombreCompleto}
+        </option>
+      ))}
+  </select>
+</div>
             <div className="grid grid-cols-2 gap-3">
 
               <div>
