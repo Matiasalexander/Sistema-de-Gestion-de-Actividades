@@ -1,3 +1,4 @@
+import { clearSessionFilters } from './useSessionFilter';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   apiFetch,
@@ -50,6 +51,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       method: 'POST',
       body: JSON.stringify({ identificador, password }),
     });
+    clearSessionFilters();
     tokenStorage.setTokens(resp.accessToken, resp.refreshToken);
     setUsuario(resp.usuario);
     if (!resp.usuario.accesoGlobalUnidades && resp.usuario.unidades.length > 0) {

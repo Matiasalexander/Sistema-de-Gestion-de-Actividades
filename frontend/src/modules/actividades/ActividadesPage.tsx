@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSessionFilter } from '../../auth/useSessionFilter';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -50,7 +51,7 @@ export const ActividadesPage: React.FC = () => {
   const [busqueda, setBusqueda] = useState('');
   const [proyectoFiltro, setProyectoFiltro] = useState('');
   const [estadoFiltro, setEstadoFiltro] = useState('');
-  const [soloMias, setSoloMias] = useState(false);
+  const [soloMias, setSoloMias] = useSessionFilter("actividades");
   const [modalNueva, setModalNueva] = useState(false);
   const [actividadActiva, setActividadActiva] = useState<ActividadItem | null>(null);
   const [modalEliminarActividad, setModalEliminarActividad] = useState(false);

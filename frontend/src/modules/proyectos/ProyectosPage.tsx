@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSessionFilter } from '../../auth/useSessionFilter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Archive,
@@ -30,7 +31,7 @@ export const ProyectosPage: React.FC = () => {
   // Estados de vista y control
   const [vista, setVista] = useState<'cards' | 'lista'>('cards');
   const [busqueda, setBusqueda] = useState('');
-  const [soloMisProyectos, setSoloMisProyectos] = useState(false);
+  const [soloMisProyectos, setSoloMisProyectos] = useSessionFilter("proyectos");
   const [modalAbierto, setModalAbierto] = useState(false);
   const [proyectoDetalle, setProyectoDetalle] = useState<ProyectoItem | null>(null);
 

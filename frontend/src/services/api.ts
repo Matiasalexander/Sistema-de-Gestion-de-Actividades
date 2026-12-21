@@ -1,3 +1,4 @@
+import { clearSessionFilters } from '../auth/useSessionFilter';
 // ==========================================
 // INTERFACES DE MODELO Y AUTENTICACIÓN
 // ==========================================
@@ -585,6 +586,7 @@ export const tokenStorage = {
     localStorage.setItem(REFRESH_KEY, refresh);
   },
   clear: () => {
+    clearSessionFilters();
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(REFRESH_KEY);
   },
