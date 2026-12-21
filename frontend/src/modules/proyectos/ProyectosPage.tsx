@@ -88,8 +88,14 @@ export const ProyectosPage: React.FC = () => {
   });
 
   const crearProyectoMutation = useMutation({
-    mutationFn: () =>
-      apiFetch<ProyectoItem>('/api/proyectos', {
+    mutationFn: () => {
+      if (!codigo.trim() || !nombre.trim()) throw new Error('Captura el código y nombre del proyecto.');
+      if (!unidades.some(u => u.id === unidadId)) throw new Error('Selecciona una unidad válida.');
+      if (!directorio.some(u => u.id === responsableId)) throw new Error('Selecciona un responsable válido.');
+      if (!catalogos?.prioridades.some(p => p.id === prioridadId)) throw new Error('Selecciona una prioridad válida.');
+      if (!catalogos?.estadosProyecto.some(e => e.id === estadoProyectoId)) throw new Error('Selecciona un estado válido.');
+      if (!fechaInicio || !fechaFinEstimada || fechaFinEstimada < fechaInicio) throw new Error('Revisa las fechas del proyecto.');
+      return apiFetch<ProyectoItem>('/api/proyectos', {
         method: 'POST',
         body: JSON.stringify({
           codigo,
@@ -103,7 +109,8 @@ export const ProyectosPage: React.FC = () => {
           fechaFinEstimada,
           integrantesIds: [responsableId],
         }),
-      }),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['proyectos'] });
       setModalAbierto(false);
@@ -161,11 +168,14 @@ export const ProyectosPage: React.FC = () => {
   };
 
   const handleAbrirNuevoProyecto = () => {
-    setCodigo(`PRJ-GA-00${proyectos.length + 1}`);
+    crearProyectoMutation.reset();
+    setCodigo(`PRJ-GA-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
     setNombre('');
     setDescripcion('');
-    setUnidadId(unidadActivaId || unidades[0]?.id || 1);
-    setResponsableId(directorio[0]?.id || 1);
+    setUnidadId(unidadActivaId || unidades[0]?.id || 0);
+    setResponsableId(directorio[0]?.id || 0);
+    setPrioridadId(catalogos?.prioridades.find(p => p.id === 2)?.id ?? catalogos?.prioridades[0]?.id ?? 0);
+    setEstadoProyectoId(catalogos?.estadosProyecto.find(e => e.id === 2)?.id ?? 0);
     setModalAbierto(true);
   };
 
@@ -356,7 +366,7 @@ export const ProyectosPage: React.FC = () => {
       {/* MODAL NUEVO PROYECTO */}
       {modalAbierto && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg p-6 space-y-4 text-xs">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4 text-xs">
             <h3 className="text-base font-bold">Crear Proyecto Corporativo</h3>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -374,6 +384,7 @@ export const ProyectosPage: React.FC = () => {
                   onChange={(e) => setUnidadId(Number(e.target.value))}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
                 >
+                  <option value={0}>Selecciona unidad</option>
                   {unidades.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.nombre}
@@ -407,6 +418,7 @@ export const ProyectosPage: React.FC = () => {
                   onChange={(e) => setResponsableId(Number(e.target.value))}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
                 >
+                  <option value={0}>Selecciona responsable</option>
                   {directorio.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.nombreCompleto}
@@ -421,11 +433,19 @@ export const ProyectosPage: React.FC = () => {
                   onChange={(e) => setPrioridadId(Number(e.target.value))}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
                 >
+                  <option value={0}>Selecciona prioridad</option>
                   {catalogos?.prioridades.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.nombre}
                     </option>
                   ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Estado</label>
+                <select value={estadoProyectoId} onChange={e => setEstadoProyectoId(Number(e.target.value))} className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                  <option value={0}>Selecciona estado</option>
+                  {catalogos?.estadosProyecto.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}
                 </select>
               </div>
               <div>
@@ -447,18 +467,27 @@ export const ProyectosPage: React.FC = () => {
                 />
               </div>
             </div>
+            {crearProyectoMutation.isError && (
+              <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-red-700">
+                {crearProyectoMutation.error.message}
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-3">
               <button
+                type="button"
+                disabled={crearProyectoMutation.isPending}
                 onClick={() => setModalAbierto(false)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700"
               >
                 Cancelar
               </button>
               <button
+                type="button"
+                disabled={crearProyectoMutation.isPending}
                 onClick={() => crearProyectoMutation.mutate()}
                 className="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold"
               >
-                Crear Proyecto
+                {crearProyectoMutation.isPending ? 'Creando proyecto...' : 'Crear Proyecto'}
               </button>
             </div>
           </div>

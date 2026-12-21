@@ -70,6 +70,7 @@ export const ProyectosHeader: React.FC<ProyectosHeaderProps> = ({
         {/* Botón Nuevo Proyecto */}
         {puedeCrear && (
           <button
+            type="button"
             onClick={onNuevoProyecto}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs cursor-pointer transition"
           >
