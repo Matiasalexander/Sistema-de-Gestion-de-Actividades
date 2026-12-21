@@ -622,10 +622,11 @@ function buildFullUrl(path: string): string {
   return `${API_BASE_URL}${cleanPath}`;
 }
 
-export async function apiFetch<T>(
+async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
-  reintento = true
+  reintento = true,
+  formato: 'json' | 'csv' = 'json'
 ): Promise<T> {
   const token = tokenStorage.getAccess();
   const headers = new Headers(options.headers || {});
@@ -659,7 +660,7 @@ export async function apiFetch<T>(
       if (refreshResp.ok) {
         const data: LoginResponse = await refreshResp.json();
         tokenStorage.setTokens(data.accessToken, data.refreshToken);
-        return apiFetch<T>(path, options, false);
+        return apiRequest<T>(path, options, false, formato);
       } else {
         tokenStorage.clear();
       }
@@ -679,9 +680,25 @@ export async function apiFetch<T>(
     throw new Error(errorMsg);
   }
 
+  if (formato === 'csv') {
+    const contentType = response.headers.get('Content-Type') || '';
+    if (!/^text\/csv(?:;|$)/i.test(contentType)) {
+      throw new Error('El servidor no devolvió un CSV válido. Verifica la URL del backend.');
+    }
+    return (await response.blob()) as T;
+  }
+
   if (response.status === 204) {
     return undefined as T;
   }
 
   return response.json() as Promise<T>;
+}
+
+export function apiFetch<T>(path: string, options: RequestInit = {}, reintento = true): Promise<T> {
+  return apiRequest<T>(path, options, reintento);
+}
+
+export function apiDownload(path: string): Promise<Blob> {
+  return apiRequest<Blob>(path, { headers: { Accept: 'text/csv' } }, true, 'csv');
 }

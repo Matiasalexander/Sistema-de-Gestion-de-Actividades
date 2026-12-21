@@ -2,10 +2,12 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, FileSpreadsheet, Printer } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
-import { apiFetch, DashboardEjecutivo, tokenStorage } from '../../services/api';
+import { apiFetch, DashboardEjecutivo, apiDownload } from '../../services/api';
 
 export const ReportesPage: React.FC = () => {
   const { unidadActivaId, tienePermiso } = useAuth();
+  const [exportando, setExportando] = React.useState<string | null>(null);
+  const [errorExportacion, setErrorExportacion] = React.useState<string | null>(null);
 
   const { data: dashboard } = useQuery<DashboardEjecutivo>({
     queryKey: ['dashboard', unidadActivaId],
@@ -16,22 +18,29 @@ export const ReportesPage: React.FC = () => {
   });
 
   const descargarCsv = async (tipo: 'actividades' | 'tickets' | 'productividad') => {
-    const token = tokenStorage.getAccess();
-    const qs = new URLSearchParams({ tipo });
-    if (unidadActivaId) qs.set('unidadId', String(unidadActivaId));
-
-    const resp = await fetch(`/api/reportes/exportar?${qs.toString()}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!resp.ok) return;
-
-    const blob = await resp.blob();
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Reporte_${tipo}_GA.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
+    setExportando(tipo);
+    setErrorExportacion(null);
+    try {
+      const qs = new URLSearchParams({ tipo });
+      if (unidadActivaId) qs.set('unidadId', String(unidadActivaId));
+      const blob = await apiDownload(`/api/reportes/exportar?${qs.toString()}`);
+      const contenido = (await blob.text()).replace(/^\uFEFF/, '').trim();
+      if (!contenido || !/\r?\n/.test(contenido)) {
+        throw new Error('No hay registros para exportar en la unidad seleccionada.');
+      }
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Reporte_${tipo}_GA.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setErrorExportacion(error instanceof Error ? error.message : 'No se pudo exportar el reporte.');
+    } finally {
+      setExportando(null);
+    }
   };
 
   const reportesCatalogo = [
@@ -76,6 +85,7 @@ export const ReportesPage: React.FC = () => {
         </button>
       </div>
 
+      {errorExportacion && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">{errorExportacion}</div>}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {reportesCatalogo.map((rep) => (
           <div
@@ -93,9 +103,10 @@ export const ReportesPage: React.FC = () => {
             {tienePermiso('reportes.exportar') && (
               <button
                 onClick={() => descargarCsv(rep.tipo)}
-                className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                disabled={exportando !== null}
+                className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Download className="w-4 h-4" /> Exportar CSV / Excel
+                <Download className="w-4 h-4" /> {exportando === rep.tipo ? 'Exportando...' : 'Exportar CSV / Excel'}
               </button>
             )}
           </div>
