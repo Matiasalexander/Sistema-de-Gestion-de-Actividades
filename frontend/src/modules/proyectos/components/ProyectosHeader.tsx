@@ -6,6 +6,8 @@ interface ProyectosHeaderProps {
   setVista: (vista: 'cards' | 'lista') => void;
   busqueda: string;
   setBusqueda: (busqueda: string) => void;
+  soloMisProyectos: boolean;
+  setSoloMisProyectos: (valor: boolean) => void;
   puedeCrear: boolean;
   onNuevoProyecto: () => void;
 }
@@ -15,6 +17,8 @@ export const ProyectosHeader: React.FC<ProyectosHeaderProps> = ({
   setVista,
   busqueda,
   setBusqueda,
+  soloMisProyectos,
+  setSoloMisProyectos,
   puedeCrear,
   onNuevoProyecto,
 }) => {
@@ -66,6 +70,11 @@ export const ProyectosHeader: React.FC<ProyectosHeaderProps> = ({
           placeholder="Filtrar por código o nombre..."
           className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs w-48 sm:w-56 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
         />
+
+        <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold cursor-pointer">
+          <input type="checkbox" checked={soloMisProyectos} onChange={e => setSoloMisProyectos(e.target.checked)} className="accent-blue-600" />
+          Solo mis proyectos
+        </label>
 
         {/* Botón Nuevo Proyecto */}
         {puedeCrear && (

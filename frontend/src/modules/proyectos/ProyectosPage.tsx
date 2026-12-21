@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Archive,
+  ListChecks,
   MessageSquare,
   Paperclip,
   Milestone,
@@ -11,6 +12,7 @@ import { useAuth } from '../../auth/AuthContext';
 import {
   apiFetch,
   AdjuntoItem,
+  ActividadItem,
   CatalogosOperativos,
   ComentarioItem,
   ProyectoItem,
@@ -22,12 +24,13 @@ import { ProyectoCard } from './components/ProyectoCard';
 import { ProyectosListView } from './components/ProyectosListView';
 
 export const ProyectosPage: React.FC = () => {
-  const { unidadActivaId, tienePermiso } = useAuth();
+  const { usuario, unidadActivaId, tienePermiso } = useAuth();
   const queryClient = useQueryClient();
 
   // Estados de vista y control
   const [vista, setVista] = useState<'cards' | 'lista'>('cards');
   const [busqueda, setBusqueda] = useState('');
+  const [soloMisProyectos, setSoloMisProyectos] = useState(false);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [proyectoDetalle, setProyectoDetalle] = useState<ProyectoItem | null>(null);
 
@@ -49,7 +52,7 @@ export const ProyectosPage: React.FC = () => {
   const [nuevaFaseHito, setNuevaFaseHito] = useState(false);
   const [nuevoComentario, setNuevoComentario] = useState('');
 
-  const { data: proyectos = [], isLoading } = useQuery<ProyectoItem[]>({
+  const { data: proyectos = [], isLoading, isError, error } = useQuery<ProyectoItem[]>({
     queryKey: ['proyectos', unidadActivaId, busqueda],
     queryFn: () => {
       const p = new URLSearchParams();
@@ -59,6 +62,19 @@ export const ProyectosPage: React.FC = () => {
       return apiFetch<ProyectoItem[]>(`/api/proyectos${qs ? `?${qs}` : ''}`);
     },
   });
+
+  const proyectosVisibles = soloMisProyectos
+    ? proyectos.filter(p => p.responsableId === usuario?.id)
+    : proyectos;
+
+  const puedeVerActividades = tienePermiso('actividades.ver');
+  const actividadesQuery = useQuery<ActividadItem[]>({
+    queryKey: ['actividades', 'proyecto', proyectoDetalle?.id, usuario?.id],
+    queryFn: () => apiFetch<ActividadItem[]>(`/api/actividades?proyectoId=${proyectoDetalle!.id}`),
+    enabled: !!proyectoDetalle && puedeVerActividades,
+    staleTime: 0,
+  });
+  const actividades = actividadesQuery.data ?? [];
 
   const { data: catalogos } = useQuery<CatalogosOperativos>({
     queryKey: ['catalogos'],
@@ -187,6 +203,8 @@ export const ProyectosPage: React.FC = () => {
         setVista={setVista}
         busqueda={busqueda}
         setBusqueda={setBusqueda}
+        soloMisProyectos={soloMisProyectos}
+        setSoloMisProyectos={setSoloMisProyectos}
         puedeCrear={tienePermiso('proyectos.crear')}
         onNuevoProyecto={handleAbrirNuevoProyecto}
       />
@@ -196,9 +214,15 @@ export const ProyectosPage: React.FC = () => {
         <div className="p-12 text-center text-xs text-slate-400">
           Cargando portafolio de proyectos...
         </div>
+      ) : isError ? (
+        <div role="alert" className="p-4 text-sm text-red-600">{error.message}</div>
+      ) : proyectosVisibles.length === 0 ? (
+        <div className="p-12 text-center text-sm text-slate-500">
+          {soloMisProyectos ? 'No tienes proyectos como responsable con los filtros actuales.' : 'No hay proyectos para mostrar.'}
+        </div>
       ) : vista === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
-          {proyectos.map((p) => (
+          {proyectosVisibles.map((p) => (
             <ProyectoCard
               key={p.id}
               proyecto={p}
@@ -208,7 +232,7 @@ export const ProyectosPage: React.FC = () => {
         </div>
       ) : (
         <ProyectosListView
-          proyectos={proyectos}
+          proyectos={proyectosVisibles}
           onSeleccionar={(p) => setProyectoDetalle(p)}
         />
       )}
@@ -240,6 +264,43 @@ export const ProyectosPage: React.FC = () => {
                 </button>
               </div>
             </div>
+
+            {/* Actividades relacionadas */}
+            <section className="space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <ListChecks className="w-4 h-4 text-blue-600" /> Actividades relacionadas ({proyectoDetalle.totalActividades})
+              </h3>
+              {!puedeVerActividades ? (
+                <p className="text-xs text-slate-500">No tienes permiso para consultar actividades.</p>
+              ) : actividadesQuery.isLoading ? (
+                <p className="text-xs text-slate-500">Cargando actividades...</p>
+              ) : actividadesQuery.isError ? (
+                <div role="alert" className="text-xs text-red-600">
+                  {actividadesQuery.error.message}{' '}
+                  <button type="button" className="underline" onClick={() => actividadesQuery.refetch()}>Reintentar</button>
+                </div>
+              ) : actividades.length === 0 ? (
+                <p className="text-xs text-slate-500">No hay actividades relacionadas visibles.</p>
+              ) : (
+                <div className="space-y-2">
+                  {actividades.map(a => (
+                    <div key={a.id} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2 text-xs">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <span className="font-semibold text-blue-600">{a.codigo}</span>
+                        <span className="font-semibold">{a.estadoNombre} · {a.prioridadNombre}</span>
+                      </div>
+                      <div className="font-semibold text-sm">{a.titulo}</div>
+                      <div className="text-slate-500">Responsables: {a.asignados.map(u => u.nombreCompleto).join(', ') || 'Sin asignar'}</div>
+                      <div className="flex flex-wrap justify-between gap-2 text-slate-500">
+                        <span>Vencimiento: {a.fechaVencimiento?.slice(0, 10) || 'Sin fecha'}</span>
+                        <span>Avance: {a.porcentajeAvance}%</span>
+                      </div>
+                      <progress className="w-full h-2 accent-blue-600" max={100} value={a.porcentajeAvance} aria-label="Avance de actividad" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
 
             {/* Fases e Hitos */}
             <div className="space-y-3">
