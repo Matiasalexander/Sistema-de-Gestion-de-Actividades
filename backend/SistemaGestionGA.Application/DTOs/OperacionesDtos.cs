@@ -35,6 +35,7 @@ public record GuardarProyectoFaseDto(
 
 public record ProyectoDto(
     int Id,
+    int CreadoPorId,
     string Codigo,
     string Nombre,
     string? Descripcion,

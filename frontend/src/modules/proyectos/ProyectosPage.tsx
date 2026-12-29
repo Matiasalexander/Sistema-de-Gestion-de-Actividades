@@ -35,6 +35,9 @@ export const ProyectosPage: React.FC = () => {
   const [modalAbierto, setModalAbierto] = useState(false);
   const [proyectoDetalle, setProyectoDetalle] = useState<ProyectoItem | null>(null);
 
+  const [editando, setEditando] = useState<ProyectoItem | null>(null);
+  const [integrantesIds, setIntegrantesIds] = useState<number[]>([]);
+
   // Formulario nuevo proyecto
   const [codigo, setCodigo] = useState('');
   const [nombre, setNombre] = useState('');
@@ -65,7 +68,7 @@ export const ProyectosPage: React.FC = () => {
   });
 
   const proyectosVisibles = soloMisProyectos
-    ? proyectos.filter(p => p.responsableId === usuario?.id)
+    ? proyectos.filter(p => p.responsableId === usuario?.id || p.creadoPorId === usuario?.id || p.integrantes.some(i => i.usuarioId === usuario?.id))
     : proyectos;
 
   const puedeVerActividades = tienePermiso('actividades.ver');
@@ -112,8 +115,8 @@ export const ProyectosPage: React.FC = () => {
       if (!catalogos?.prioridades.some(p => p.id === prioridadId)) throw new Error('Selecciona una prioridad válida.');
       if (!catalogos?.estadosProyecto.some(e => e.id === estadoProyectoId)) throw new Error('Selecciona un estado válido.');
       if (!fechaInicio || !fechaFinEstimada || fechaFinEstimada < fechaInicio) throw new Error('Revisa las fechas del proyecto.');
-      return apiFetch<ProyectoItem>('/api/proyectos', {
-        method: 'POST',
+      return apiFetch<ProyectoItem>(editando ? `/api/proyectos/${editando.id}` : '/api/proyectos', {
+        method: editando ? 'PUT' : 'POST',
         body: JSON.stringify({
           codigo,
           nombre,
@@ -124,12 +127,15 @@ export const ProyectosPage: React.FC = () => {
           estadoProyectoId,
           fechaInicio,
           fechaFinEstimada,
-          integrantesIds: [responsableId],
+          departamentoId: editando?.departamentoId,
+          equipoId: editando?.equipoId,
+          integrantesIds: [...new Set([...integrantesIds, responsableId])],
         }),
       });
     },
-    onSuccess: () => {
+    onSuccess: (actualizado) => {
       queryClient.invalidateQueries({ queryKey: ['proyectos'] });
+      if (editando) setProyectoDetalle(actualizado);
       setModalAbierto(false);
     },
   });
@@ -186,6 +192,8 @@ export const ProyectosPage: React.FC = () => {
 
   const handleAbrirNuevoProyecto = () => {
     crearProyectoMutation.reset();
+    setEditando(null);
+    setIntegrantesIds([]);
     setCodigo(`PRJ-GA-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
     setNombre('');
     setDescripcion('');
@@ -194,6 +202,14 @@ export const ProyectosPage: React.FC = () => {
     setPrioridadId(catalogos?.prioridades.find(p => p.id === 2)?.id ?? catalogos?.prioridades[0]?.id ?? 0);
     setEstadoProyectoId(catalogos?.estadosProyecto.find(e => e.id === 2)?.id ?? 0);
     setModalAbierto(true);
+  };
+
+  const abrirEdicion = (p: ProyectoItem) => {
+    crearProyectoMutation.reset();
+    setEditando(p); setCodigo(p.codigo); setNombre(p.nombre); setDescripcion(p.descripcion ?? '');
+    setUnidadId(p.unidadId); setResponsableId(p.responsableId); setPrioridadId(p.prioridadId);
+    setEstadoProyectoId(p.estadoProyectoId); setFechaInicio(p.fechaInicio); setFechaFinEstimada(p.fechaFinEstimada);
+    setIntegrantesIds(p.integrantes.map(i => i.usuarioId)); setModalAbierto(true);
   };
 
   return (
@@ -219,7 +235,7 @@ export const ProyectosPage: React.FC = () => {
         <div role="alert" className="p-4 text-sm text-red-600">{error.message}</div>
       ) : proyectosVisibles.length === 0 ? (
         <div className="p-12 text-center text-sm text-slate-500">
-          {soloMisProyectos ? 'No tienes proyectos como responsable con los filtros actuales.' : 'No hay proyectos para mostrar.'}
+          {soloMisProyectos ? 'No tienes proyectos propios o compartidos con los filtros actuales.' : 'No hay proyectos para mostrar.'}
         </div>
       ) : vista === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
@@ -249,9 +265,11 @@ export const ProyectosPage: React.FC = () => {
                 <p className="text-xs text-slate-500 mt-1">{proyectoDetalle.descripcion}</p>
               </div>
               <div className="flex items-center gap-2">
-                {tienePermiso('proyectos.eliminar') && (
+                {proyectoDetalle.creadoPorId === usuario?.id && tienePermiso('proyectos.editar') && <button className="px-3 py-2 rounded-xl border text-xs" onClick={() => abrirEdicion(proyectoDetalle)}>Editar / integrantes</button>}
+                {proyectoDetalle.creadoPorId === usuario?.id && tienePermiso('proyectos.eliminar') && (
                   <button
-                    onClick={() => archivarMutation.mutate(proyectoDetalle.id)}
+                    disabled={archivarMutation.isPending}
+                    onClick={() => { if (window.confirm("¿Eliminar lógicamente este proyecto? Se conservará su historial.")) archivarMutation.mutate(proyectoDetalle.id); }}
                     className="px-2.5 py-1.5 rounded-xl border border-red-200 text-red-600 text-xs flex items-center gap-1 cursor-pointer"
                   >
                     <Archive className="w-3.5 h-3.5" /> Archivar
@@ -266,6 +284,11 @@ export const ProyectosPage: React.FC = () => {
               </div>
             </div>
 
+            {archivarMutation.isError && <p role="alert" className="text-red-600 text-xs">{archivarMutation.error.message}</p>}
+            <section className="space-y-2 text-xs">
+              <h3 className="font-bold">Integrantes del proyecto</h3>
+              {proyectoDetalle.integrantes.map(i => <div key={i.usuarioId}>{i.nombreCompleto} · {i.rolEnEquipo}</div>)}
+            </section>
             {/* Actividades relacionadas */}
             <section className="space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -429,12 +452,13 @@ export const ProyectosPage: React.FC = () => {
       {modalAbierto && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4 text-xs">
-            <h3 className="text-base font-bold">Crear Proyecto Corporativo</h3>
+            <h3 className="text-base font-bold">{editando ? 'Editar proyecto e integrantes' : 'Crear Proyecto Corporativo'}</h3>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block font-semibold mb-1">Código</label>
                 <input
                   value={codigo}
+                  disabled={!!editando}
                   onChange={(e) => setCodigo(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent"
                 />
@@ -529,6 +553,15 @@ export const ProyectosPage: React.FC = () => {
                 />
               </div>
             </div>
+            <div className="space-y-2">
+              <h4 className="font-semibold">Integrantes (incorporación directa)</h4>
+              <div className="max-h-40 overflow-y-auto space-y-2">
+                {directorio.filter(u => u.activo || integrantesIds.includes(u.id)).map(u => <label key={u.id} className="flex gap-2 items-center">
+                  <input type="checkbox" checked={u.id === responsableId || integrantesIds.includes(u.id)} disabled={u.id === responsableId} onChange={e => setIntegrantesIds(prev => e.target.checked ? [...prev, u.id] : prev.filter(id => id !== u.id))} />
+                  {u.nombreCompleto}
+                </label>)}
+              </div>
+            </div>
             {crearProyectoMutation.isError && (
               <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-red-700">
                 {crearProyectoMutation.error.message}
@@ -549,7 +582,7 @@ export const ProyectosPage: React.FC = () => {
                 onClick={() => crearProyectoMutation.mutate()}
                 className="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold"
               >
-                {crearProyectoMutation.isPending ? 'Creando proyecto...' : 'Crear Proyecto'}
+                {crearProyectoMutation.isPending ? 'Guardando...' : editando ? 'Guardar cambios' : 'Crear Proyecto'}
               </button>
             </div>
           </div>
