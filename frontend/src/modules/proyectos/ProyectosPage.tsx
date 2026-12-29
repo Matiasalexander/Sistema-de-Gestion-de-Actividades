@@ -39,6 +39,8 @@ export const ProyectosPage: React.FC = () => {
   const [editando, setEditando] = useState<ProyectoItem | null>(null);
   const [integrantesIds, setIntegrantesIds] = useState<number[]>([]);
 
+  const [nuevaActividad, setNuevaActividad] = useState<{ proyectoId: number; titulo: string; descripcion: string; responsableId: number; prioridadId: number; vencimiento: string } | null>(null);
+
   // Formulario nuevo proyecto
   const [codigo, setCodigo] = useState('');
   const [nombre, setNombre] = useState('');
@@ -138,6 +140,33 @@ export const ProyectosPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['proyectos'] });
       if (editando) setProyectoDetalle(actualizado);
       setModalAbierto(false);
+    },
+  });
+
+  const crearActividadProyecto = useMutation({
+    mutationFn: async (form: NonNullable<typeof nuevaActividad>) => {
+      const proyecto = proyectoDetalle;
+      if (!proyecto || proyecto.id !== form.proyectoId || proyecto.archivado || !tienePermiso('actividades.crear')) throw new Error('Proyecto no disponible.');
+      const pendiente = catalogos?.estadosActividad.find(e => e.codigo === 'PENDIENTE');
+      if (!pendiente || !form.titulo.trim() || !catalogos?.prioridades.some(p => p.id === form.prioridadId)) throw new Error('Revisa el título, prioridad y catálogo de estados.');
+      if (!directorio.some(u => u.id === form.responsableId && u.activo && (u.accesoGlobalUnidades || u.unidades.some(x => x.id === proyecto.unidadId)))) throw new Error('Selecciona un responsable activo con acceso a la unidad.');
+      return apiFetch<ActividadItem>('/api/actividades', {
+        method: 'POST',
+        body: JSON.stringify({ proyectoId: proyecto.id, faseProyectoId: null, actividadPadreId: null,
+          unidadId: proyecto.unidadId, departamentoId: proyecto.departamentoId ?? null, equipoId: proyecto.equipoId ?? null,
+          titulo: form.titulo.trim(), descripcion: form.descripcion.trim(), prioridadId: form.prioridadId,
+          estadoActividadId: pendiente.id, fechaInicio: null, fechaVencimiento: form.vencimiento || null,
+          tiempoEstimadoMinutos: 0, porcentajeAvance: 0, esRecurrente: false, patronRecurrencia: null,
+          responsablesIds: [form.responsableId], responsablePrincipalId: form.responsableId, guardiaId: null, ubicacionId: null }),
+      });
+    },
+    onSuccess: async (_, form) => {
+      setNuevaActividad(null);
+      await Promise.all(['actividades', 'proyectos', 'dashboard'].map(key => queryClient.invalidateQueries({ queryKey: [key] })));
+      try {
+        const actualizado = await apiFetch<ProyectoItem>(`/api/proyectos/${form.proyectoId}`);
+        setProyectoDetalle(actual => actual?.id === actualizado.id ? actualizado : actual);
+      } catch { /* La creación ya fue confirmada. */ }
     },
   });
 
@@ -298,7 +327,7 @@ export const ProyectosPage: React.FC = () => {
                   </button>
                 )}
                 <button
-                  onClick={() => setProyectoDetalle(null)}
+                  onClick={() => { setNuevaActividad(null); setProyectoDetalle(null); }}
                   className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <X className="w-5 h-5" />
@@ -316,6 +345,33 @@ export const ProyectosPage: React.FC = () => {
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                 <ListChecks className="w-4 h-4 text-blue-600" /> Actividades relacionadas ({proyectoDetalle.totalActividades})
               </h3>
+              {puedeVerActividades && tienePermiso('actividades.crear') && !proyectoDetalle.archivado && (
+                <button type="button" disabled={!catalogos || crearActividadProyecto.isPending} className="rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" onClick={() => {
+                  crearActividadProyecto.reset();
+                  setNuevaActividad({ proyectoId: proyectoDetalle.id, titulo: '', descripcion: '', responsableId: proyectoDetalle.responsableId, prioridadId: proyectoDetalle.prioridadId, vencimiento: '' });
+                }}>+ Nueva actividad</button>
+              )}
+              {nuevaActividad && nuevaActividad.proyectoId === proyectoDetalle.id && (
+                <form className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-xs" onSubmit={e => { e.preventDefault(); if (!crearActividadProyecto.isPending) crearActividadProyecto.mutate(nuevaActividad); }}>
+                  <p className="font-semibold">Nueva actividad · {proyectoDetalle.nombre}</p>
+                  <fieldset disabled={crearActividadProyecto.isPending} className="space-y-3">
+                    <label className="block">Título<input required maxLength={250} className="block w-full rounded-lg border bg-transparent p-2" value={nuevaActividad.titulo} onChange={e => setNuevaActividad({...nuevaActividad, titulo: e.target.value})}/></label>
+                    <label className="block">Descripción<textarea className="block w-full rounded-lg border bg-transparent p-2" value={nuevaActividad.descripcion} onChange={e => setNuevaActividad({...nuevaActividad, descripcion: e.target.value})}/></label>
+                    <label className="block">Responsable<select required className="block w-full rounded-lg border bg-transparent p-2" value={nuevaActividad.responsableId} onChange={e => setNuevaActividad({...nuevaActividad, responsableId: Number(e.target.value)})}>
+                      <option value="0">Seleccionar responsable</option>
+                      {directorio.filter(u => u.activo && (u.accesoGlobalUnidades || u.unidades.some(x => x.id === proyectoDetalle.unidadId))).map(u => <option key={u.id} value={u.id}>{u.nombreCompleto}</option>)}
+                    </select></label>
+                    <label className="block">Prioridad<select required className="block w-full rounded-lg border bg-transparent p-2" value={nuevaActividad.prioridadId} onChange={e => setNuevaActividad({...nuevaActividad, prioridadId: Number(e.target.value)})}>
+                      {catalogos?.prioridades.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                    </select></label>
+                    <label className="block">Fecha de vencimiento<input type="date" className="block w-full rounded-lg border bg-transparent p-2" value={nuevaActividad.vencimiento} onChange={e => setNuevaActividad({...nuevaActividad, vencimiento: e.target.value})}/></label>
+                    <p className="text-slate-500">Estado inicial: Pendiente · Unidad: {proyectoDetalle.unidadNombre}</p>
+                    <div className="flex gap-2"><button type="submit" className="rounded-lg bg-blue-600 px-3 py-2 text-white">Guardar actividad</button><button type="button" className="rounded-lg border px-3 py-2" onClick={() => setNuevaActividad(null)}>Cancelar</button></div>
+                  </fieldset>
+                  {crearActividadProyecto.isPending && <p>Guardando...</p>}
+                  {crearActividadProyecto.isError && <p role="alert" className="text-red-600">{crearActividadProyecto.error.message}</p>}
+                </form>
+              )}
               {!puedeVerActividades ? (
                 <p className="text-xs text-slate-500">No tienes permiso para consultar actividades.</p>
               ) : actividadesQuery.isLoading ? (
