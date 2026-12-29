@@ -18,7 +18,7 @@ namespace SistemaGestionGA.API.Controllers;
 [Authorize]
 public class ProyectosController(
     ApplicationDbContext db,
-    ICurrentUserService currentUser) : ControllerBase
+    ICurrentUserService currentUser, IRealtimeNotificationService notificationService) : ControllerBase
 {
     [HttpGet]
     [RequierePermiso(PermisosConstantes.ProyectosVer)]
@@ -100,6 +100,7 @@ public class ProyectosController(
         if (await db.Proyectos.AnyAsync(p => p.Codigo == codigo, ct))
             throw new DomainRuleException("Ya existe un proyecto con el código especificado.");
 
+        await ValidarNombre(dto.Nombre, null, ct);
         if (dto.FechaFinEstimada < dto.FechaInicio)
             throw new DomainRuleException("La fecha estimada de finalización no puede ser anterior a la fecha de inicio.");
 
@@ -163,7 +164,10 @@ public class ProyectosController(
             ?? throw new DomainRuleException("Proyecto no encontrado.", "NO_ENCONTRADO", 404);
 
         currentUser.ExigirAlcanceUnidad(proyecto.UnidadId);
+        ExigirCreador(proyecto);
         currentUser.ExigirAlcanceUnidad(dto.UnidadId);
+        await ValidarNombre(dto.Nombre, id, ct);
+        if (dto.FechaFinEstimada < dto.FechaInicio) throw new DomainRuleException("Revisa las fechas del proyecto.");
 
         proyecto.Nombre = dto.Nombre.Trim();
         proyecto.Descripcion = dto.Descripcion?.Trim();
@@ -177,21 +181,24 @@ public class ProyectosController(
         proyecto.FechaFinEstimada = dto.FechaFinEstimada;
         proyecto.FechaModificacionUtc = DateTime.UtcNow;
 
+        var nuevos = new List<int>();
         if (dto.IntegrantesIds != null)
         {
-            db.ProyectoIntegrantes.RemoveRange(proyecto.Integrantes);
-            foreach (var usrId in dto.IntegrantesIds.Distinct())
-            {
-                db.ProyectoIntegrantes.Add(new ProyectoIntegrante
-                {
-                    ProyectoId = proyecto.Id,
-                    UsuarioId = usrId,
-                    RolProyecto = usrId == dto.ResponsableId ? "Responsable" : "Colaborador"
-                });
-            }
+            var ids = dto.IntegrantesIds.Append(dto.ResponsableId).Distinct().ToList();
+            var existentes = proyecto.Integrantes.ToList();
+            nuevos = ids.Except(existentes.Select(i => i.UsuarioId)).ToList();
+            if (await db.Usuarios.CountAsync(u => nuevos.Contains(u.Id) && u.Activo, ct) != nuevos.Count)
+                throw new DomainRuleException("Selecciona integrantes activos y válidos.");
+            db.ProyectoIntegrantes.RemoveRange(existentes.Where(i => !ids.Contains(i.UsuarioId)));
+            foreach (var i in existentes.Where(i => ids.Contains(i.UsuarioId)))
+                i.RolProyecto = i.UsuarioId == dto.ResponsableId ? "Responsable" : "Colaborador";
+            foreach (var uid in nuevos)
+                db.ProyectoIntegrantes.Add(new ProyectoIntegrante { ProyectoId = id, UsuarioId = uid, RolProyecto = uid == dto.ResponsableId ? "Responsable" : "Colaborador" });
         }
-
+        db.AuditoriaEventos.Add(new AuditoriaEvento { UsuarioId = currentUser.UsuarioId, NombreUsuario = currentUser.NombreUsuario, Modulo = "Proyectos", Accion = "ActualizarProyecto", Entidad = "Proyecto", EntidadId = id.ToString(), UnidadId = proyecto.UnidadId, Resumen = $"Actualización de {proyecto.Nombre}", IpAddress = currentUser.IpAddress });
         await db.SaveChangesAsync(ct);
+        foreach (var uid in nuevos.Where(u => u != currentUser.UsuarioId))
+            await notificationService.EnviarNotificacionAsync(uid, "ProyectoAsignado", "Nuevo proyecto", proyecto.Nombre, "/proyectos", ct);
         return await ObtenerPorId(proyecto.Id, ct);
     }
 
@@ -232,6 +239,8 @@ public class ProyectosController(
             ?? throw new DomainRuleException("Proyecto no encontrado.", "NO_ENCONTRADO", 404);
 
         currentUser.ExigirAlcanceUnidad(proyecto.UnidadId);
+        ExigirCreador(proyecto);
+        if (!archivado) await ValidarNombre(proyecto.Nombre, id, ct);
         proyecto.Archivado = archivado;
         proyecto.FechaModificacionUtc = DateTime.UtcNow;
 
@@ -308,6 +317,20 @@ public class ProyectosController(
         return Ok(new { id = proyecto.Id, mensaje = "Proyecto eliminado/archivado exitosamente." });
     }
 
+    private void ExigirCreador(Proyecto proyecto)
+    {
+        if (proyecto.CreadoPorId != currentUser.UsuarioId)
+            throw new DomainRuleException("Solo el creador puede administrar este proyecto.", "PROHIBIDO", 403);
+    }
+
+    private async Task ValidarNombre(string nombre, int? excluirId, CancellationToken ct)
+    {
+        var normalizado = nombre.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(normalizado)) throw new DomainRuleException("Captura el nombre del proyecto.");
+        if (await db.Proyectos.AnyAsync(p => !p.Archivado && p.Id != excluirId && p.Nombre.Trim().ToLower() == normalizado, ct))
+            throw new DomainRuleException("Ya existe un proyecto activo con ese nombre.");
+    }
+
     private static ProyectoDto MapearProyectoDto(Proyecto p)
     {
         var actividadesActivas = p.Actividades.Where(a => !a.Archivada).ToList();
@@ -315,6 +338,7 @@ public class ProyectosController(
 
         return new ProyectoDto(
             p.Id,
+            p.CreadoPorId,
             p.Codigo,
             p.Nombre,
             p.Descripcion,
@@ -436,12 +460,12 @@ public class ActividadesController(
         currentUser.ExigirAlcanceUnidad(dto.UnidadId);
 
 
-await ValidarUbicacionAsync(
-    dto.UbicacionId,
-    dto.UnidadId,
-    ct);
+        await ValidarUbicacionAsync(
+            dto.UbicacionId,
+            dto.UnidadId,
+            ct);
 
-var consecutivo = await db.Actividades.CountAsync(ct) + 1;
+        var consecutivo = await db.Actividades.CountAsync(ct) + 1;
         var codigo = $"ACT-{consecutivo:D4}";
         while (await db.Actividades.AnyAsync(a => a.Codigo == codigo, ct))
         {
@@ -980,28 +1004,28 @@ var consecutivo = await db.Actividades.CountAsync(ct) + 1;
     int? ubicacionId,
     int unidadId,
     CancellationToken ct)
-{
-    if (!ubicacionId.HasValue)
-        return;
+    {
+        if (!ubicacionId.HasValue)
+            return;
 
-    var ubicacion = await db.Ubicaciones
-        .AsNoTracking()
-        .FirstOrDefaultAsync(
-            x => x.Id == ubicacionId.Value,
-            ct);
+        var ubicacion = await db.Ubicaciones
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.Id == ubicacionId.Value,
+                ct);
 
-    if (ubicacion == null)
-        throw new DomainRuleException(
-            "La ubicación seleccionada no existe.");
+        if (ubicacion == null)
+            throw new DomainRuleException(
+                "La ubicación seleccionada no existe.");
 
-    if (ubicacion.UnidadId != unidadId)
-        throw new DomainRuleException(
-            "La ubicación no pertenece a la unidad seleccionada.");
+        if (ubicacion.UnidadId != unidadId)
+            throw new DomainRuleException(
+                "La ubicación no pertenece a la unidad seleccionada.");
 
-    if (!ubicacion.Activa)
-        throw new DomainRuleException(
-            "La ubicación seleccionada se encuentra inactiva.");
-}
+        if (!ubicacion.Activa)
+            throw new DomainRuleException(
+                "La ubicación seleccionada se encuentra inactiva.");
+    }
 
     private IQueryable<Actividad> ConstruirQueryCompleta() =>
         db.Actividades
@@ -1009,7 +1033,7 @@ var consecutivo = await db.Actividades.CountAsync(ct) + 1;
             .Include(a => a.Proyecto)
             .Include(a => a.FaseProyecto)
             .Include(a => a.Unidad)
-            .Include(a=>a.Ubicacion)
+            .Include(a => a.Ubicacion)
             .Include(a => a.Departamento)
             .Include(a => a.Equipo)
             .Include(a => a.Prioridad)
@@ -1300,3 +1324,4 @@ public class ComentariosYAdjuntosController(
         currentUser.ExigirAlcanceUnidad(unidadId);
     }
 }
+
