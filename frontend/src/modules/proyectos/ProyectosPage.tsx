@@ -39,7 +39,7 @@ export const ProyectosPage: React.FC = () => {
   const [editando, setEditando] = useState<ProyectoItem | null>(null);
   const [integrantesIds, setIntegrantesIds] = useState<number[]>([]);
 
-  const [nuevaActividad, setNuevaActividad] = useState<{ proyectoId: number; titulo: string; descripcion: string; responsableId: number; prioridadId: number; vencimiento: string } | null>(null);
+  const [nuevaActividad, setNuevaActividad] = useState<{ proyectoId: number; actividadId?: number; titulo: string; descripcion: string; responsableId: number; prioridadId: number; vencimiento: string } | null>(null);
 
   // Formulario nuevo proyecto
   const [codigo, setCodigo] = useState('');
@@ -146,16 +146,33 @@ export const ProyectosPage: React.FC = () => {
   const crearActividadProyecto = useMutation({
     mutationFn: async (form: NonNullable<typeof nuevaActividad>) => {
       const proyecto = proyectoDetalle;
-      if (!proyecto || proyecto.id !== form.proyectoId || proyecto.archivado || !tienePermiso('actividades.crear')) throw new Error('Proyecto no disponible.');
+      if (!proyecto || proyecto.id !== form.proyectoId || proyecto.archivado || !tienePermiso(form.actividadId ? 'actividades.editar' : 'actividades.crear')) throw new Error('Proyecto no disponible.');
       const pendiente = catalogos?.estadosActividad.find(e => e.codigo === 'PENDIENTE');
-      if (!pendiente || !form.titulo.trim() || !catalogos?.prioridades.some(p => p.id === form.prioridadId)) throw new Error('Revisa el título, prioridad y catálogo de estados.');
+      if ((!form.actividadId && !pendiente) || !form.titulo.trim() || !catalogos?.prioridades.some(p => p.id === form.prioridadId)) throw new Error('Revisa el título, prioridad y catálogo de estados.');
       if (!directorio.some(u => u.id === form.responsableId && u.activo && (u.accesoGlobalUnidades || u.unidades.some(x => x.id === proyecto.unidadId)))) throw new Error('Selecciona un responsable activo con acceso a la unidad.');
+      if (form.actividadId) {
+        const a = await apiFetch<ActividadItem & { ubicacionId?: number }>(`/api/actividades/${form.actividadId}`);
+        if (a.proyectoId !== proyecto.id || a.archivada) throw new Error('Actividad no disponible en este proyecto.');
+        if (a.fechaInicio && form.vencimiento && form.vencimiento < a.fechaInicio.slice(0, 10)) throw new Error('El vencimiento no puede ser anterior al inicio.');
+        const responsablesIds = [...new Set([form.responsableId, ...a.asignados.filter(u => !u.esPrincipal).map(u => u.usuarioId)])];
+        return apiFetch<ActividadItem>(`/api/actividades/${a.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ proyectoId: a.proyectoId, faseProyectoId: a.faseProyectoId ?? null,
+            actividadPadreId: a.actividadPadreId ?? null, unidadId: a.unidadId, ubicacionId: a.ubicacionId ?? null,
+            departamentoId: a.departamentoId ?? null, equipoId: a.equipoId ?? null,
+            titulo: form.titulo.trim(), descripcion: form.descripcion.trim(), prioridadId: form.prioridadId,
+            estadoActividadId: a.estadoActividadId, fechaInicio: a.fechaInicio ?? null, fechaVencimiento: form.vencimiento || null,
+            tiempoEstimadoMinutos: a.tiempoEstimadoMinutos, porcentajeAvance: a.porcentajeAvance,
+            esRecurrente: a.esRecurrente, patronRecurrencia: a.patronRecurrencia ?? null,
+            responsablesIds, responsablePrincipalId: form.responsableId }),
+        });
+      }
       return apiFetch<ActividadItem>('/api/actividades', {
         method: 'POST',
         body: JSON.stringify({ proyectoId: proyecto.id, faseProyectoId: null, actividadPadreId: null,
           unidadId: proyecto.unidadId, departamentoId: proyecto.departamentoId ?? null, equipoId: proyecto.equipoId ?? null,
           titulo: form.titulo.trim(), descripcion: form.descripcion.trim(), prioridadId: form.prioridadId,
-          estadoActividadId: pendiente.id, fechaInicio: null, fechaVencimiento: form.vencimiento || null,
+          estadoActividadId: pendiente!.id, fechaInicio: null, fechaVencimiento: form.vencimiento || null,
           tiempoEstimadoMinutos: 0, porcentajeAvance: 0, esRecurrente: false, patronRecurrencia: null,
           responsablesIds: [form.responsableId], responsablePrincipalId: form.responsableId, guardiaId: null, ubicacionId: null }),
       });
@@ -353,7 +370,7 @@ export const ProyectosPage: React.FC = () => {
               )}
               {nuevaActividad && nuevaActividad.proyectoId === proyectoDetalle.id && (
                 <form className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-xs" onSubmit={e => { e.preventDefault(); if (!crearActividadProyecto.isPending) crearActividadProyecto.mutate(nuevaActividad); }}>
-                  <p className="font-semibold">Nueva actividad · {proyectoDetalle.nombre}</p>
+                  <p className="font-semibold">{nuevaActividad.actividadId ? 'Editar actividad' : 'Nueva actividad'} · {proyectoDetalle.nombre}</p>
                   <fieldset disabled={crearActividadProyecto.isPending} className="space-y-3">
                     <label className="block">Título<input required maxLength={250} className="block w-full rounded-lg border bg-transparent p-2" value={nuevaActividad.titulo} onChange={e => setNuevaActividad({...nuevaActividad, titulo: e.target.value})}/></label>
                     <label className="block">Descripción<textarea className="block w-full rounded-lg border bg-transparent p-2" value={nuevaActividad.descripcion} onChange={e => setNuevaActividad({...nuevaActividad, descripcion: e.target.value})}/></label>
@@ -365,8 +382,8 @@ export const ProyectosPage: React.FC = () => {
                       {catalogos?.prioridades.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                     </select></label>
                     <label className="block">Fecha de vencimiento<input type="date" className="block w-full rounded-lg border bg-transparent p-2" value={nuevaActividad.vencimiento} onChange={e => setNuevaActividad({...nuevaActividad, vencimiento: e.target.value})}/></label>
-                    <p className="text-slate-500">Estado inicial: Pendiente · Unidad: {proyectoDetalle.unidadNombre}</p>
-                    <div className="flex gap-2"><button type="submit" className="rounded-lg bg-blue-600 px-3 py-2 text-white">Guardar actividad</button><button type="button" className="rounded-lg border px-3 py-2" onClick={() => setNuevaActividad(null)}>Cancelar</button></div>
+                    <p className="text-slate-500">{nuevaActividad.actividadId ? 'Se conserva el estado actual' : 'Estado inicial: Pendiente'} · Unidad: {proyectoDetalle.unidadNombre}</p>
+                    <div className="flex gap-2"><button type="submit" className="rounded-lg bg-blue-600 px-3 py-2 text-white">{nuevaActividad.actividadId ? 'Guardar cambios' : 'Guardar actividad'}</button><button type="button" className="rounded-lg border px-3 py-2" onClick={() => setNuevaActividad(null)}>Cancelar</button></div>
                   </fieldset>
                   {crearActividadProyecto.isPending && <p>Guardando...</p>}
                   {crearActividadProyecto.isError && <p role="alert" className="text-red-600">{crearActividadProyecto.error.message}</p>}
@@ -392,6 +409,12 @@ export const ProyectosPage: React.FC = () => {
                         <span className="font-semibold">{a.estadoNombre} · {a.prioridadNombre}</span>
                       </div>
                       <div className="font-semibold text-sm">{a.titulo}</div>
+                      {tienePermiso('actividades.editar') && !proyectoDetalle.archivado && !a.archivada && (
+                        <button type="button" disabled={!catalogos || crearActividadProyecto.isPending || cambiarEstadoActividadMutation.isPending} className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 font-semibold text-blue-600 disabled:opacity-50" onClick={() => {
+                          crearActividadProyecto.reset();
+                          setNuevaActividad({ proyectoId: proyectoDetalle.id, actividadId: a.id, titulo: a.titulo, descripcion: a.descripcion ?? '', responsableId: a.asignados.find(u => u.esPrincipal)?.usuarioId ?? a.asignados[0]?.usuarioId ?? 0, prioridadId: a.prioridadId, vencimiento: a.fechaVencimiento?.slice(0, 10) ?? '' });
+                        }}>Editar actividad</button>
+                      )}
                       <div className="text-slate-500">Responsables: {a.asignados.map(u => u.nombreCompleto).join(', ') || 'Sin asignar'}</div>
                       <div className="flex flex-wrap justify-between gap-2 text-slate-500">
                         <span>Vencimiento: {a.fechaVencimiento?.slice(0, 10) || 'Sin fecha'}</span>
@@ -404,7 +427,7 @@ export const ProyectosPage: React.FC = () => {
                           <select
                             aria-label={`Estado de ${a.titulo}`}
                             value={a.estadoActividadId}
-                            disabled={!tienePermiso('actividades.editar') || a.estadoCodigo === 'COMPLETADA' || cambiarEstadoActividadMutation.isPending || !catalogos}
+                            disabled={!tienePermiso('actividades.editar') || a.estadoCodigo === 'COMPLETADA' || cambiarEstadoActividadMutation.isPending || crearActividadProyecto.isPending || !catalogos}
                             className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-60"
                             onChange={event => {
                               const estadoId = Number(event.target.value);
