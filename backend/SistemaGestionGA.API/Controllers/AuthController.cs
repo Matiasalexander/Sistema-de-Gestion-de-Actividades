@@ -20,7 +20,8 @@ public class AuthController(
     JwtTokenService jwtService,
     ICurrentUserService currentUser,
     IPasswordRecoveryMailer recoveryMailer,
-    IConfiguration configuration) : ControllerBase
+    IConfiguration configuration,
+    PartitionedRateLimiterEmail emailLimiter) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -118,10 +119,19 @@ public class AuthController(
     public async Task<IActionResult> SolicitarRecuperacion([FromBody] SolicitarRecuperacionDto request, CancellationToken ct)
     {
         var email = request.Email.Trim();
+        if (email.Length > 254 || email.Length == 0) return BadRequest(new { mensaje = "Correo inválido." });
+        using var lease = emailLimiter.Acquire(email);
+        if (!lease.IsAcquired)
+        {
+            var seconds = lease.TryGetMetadata(System.Threading.RateLimiting.MetadataName.RetryAfter, out var retry)
+                ? Math.Max(1, (int)Math.Ceiling(retry.TotalSeconds)) : 900;
+            Response.Headers["Retry-After"] = seconds.ToString();
+            return StatusCode(429, new { mensaje = "Demasiadas solicitudes. Intenta nuevamente más tarde." });
+        }
         var usuario = await db.Usuarios.FirstOrDefaultAsync(u => u.Email == email && u.Activo, ct);
         if (usuario != null)
         {
-            var frontendUrl = configuration["PasswordRecovery:FrontendUrl"];
+            var frontendUrl = configuration["PasswordRecovery:FrontendUrl"] ?? "https://sistemagestionga-web-prod-dzahfaexf4dehne2.mexicocentral-01.azurewebsites.net";
             if (string.IsNullOrWhiteSpace(frontendUrl) ||
                 !Uri.TryCreate(frontendUrl, UriKind.Absolute, out var baseUrl) ||
                 (baseUrl.Scheme != Uri.UriSchemeHttps && !baseUrl.IsLoopback))
@@ -144,7 +154,7 @@ public class AuthController(
 
     [HttpPost("reset-password")]
     [AllowAnonymous]
-    [EnableRateLimiting("password-recovery")]
+    [EnableRateLimiting("password-reset")]
     public async Task<IActionResult> RestablecerPassword([FromBody] RestablecerPasswordDto request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Token) || request.Token.Length > 256 ||

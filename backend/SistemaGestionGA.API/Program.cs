@@ -1,4 +1,3 @@
-
 using System.Text;
 using System.Threading.RateLimiting;
 //fuentes de pdfsharp
@@ -22,8 +21,6 @@ using SistemaGestionGA.Application.Interfaces;
 
 using SistemaGestionGA.Infrastructure.Persistence;
 using SistemaGestionGA.Infrastructure.Security;
-
-using SistemaGestionGA.API.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -105,24 +102,28 @@ builder.Services.AddScoped<
 // 3. LIMITADOR DE SOLICITUDES
 // ============================================================
 
+// Límites independientes; no confiar en cabeceras IP enviadas por clientes.
+builder.Services.AddSingleton(new PartitionedRateLimiterEmail());
 builder.Services.AddRateLimiter(options =>
 {
-    options.AddPolicy(
-        "password-recovery",
-        context =>
-            RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress?.ToString()
-                    ?? "unknown",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 5,
-                    Window = TimeSpan.FromMinutes(15),
-                    QueueLimit = 0,
-                    AutoReplenishment = true
-                }));
-
-    options.RejectionStatusCode =
-        StatusCodes.Status429TooManyRequests;
+    foreach (var policy in new[] { "password-recovery", "password-reset" })
+    {
+        options.AddPolicy(policy, context => RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30, Window = TimeSpan.FromMinutes(15),
+                QueueLimit = 0, AutoReplenishment = true
+            }));
+    }
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, ct) =>
+    {
+        var seconds = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retry)
+            ? Math.Max(1, (int)Math.Ceiling(retry.TotalSeconds)) : 900;
+        context.HttpContext.Response.Headers["Retry-After"] = seconds.ToString();
+        await context.HttpContext.Response.WriteAsJsonAsync(new { mensaje = "Demasiadas solicitudes. Intenta nuevamente más tarde." }, ct);
+    };
 });
 
 // ============================================================
@@ -228,6 +229,7 @@ builder.Services.AddHangfireServer();
 // 7. CORS
 // ============================================================
 
+const string productionFrontend = "https://sistemagestionga-web-prod-dzahfaexf4dehne2.mexicocentral-01.azurewebsites.net";
 var allowedOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")
     .Get<string[]>()
@@ -242,7 +244,8 @@ builder.Services.AddCors(options =>
     options.AddPolicy("CorporativoCors", policy =>
     {
         policy
-            .WithOrigins(allowedOrigins)
+            .WithOrigins(allowedOrigins.Append(productionFrontend).Distinct().ToArray())
+            .WithExposedHeaders("Retry-After")
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
