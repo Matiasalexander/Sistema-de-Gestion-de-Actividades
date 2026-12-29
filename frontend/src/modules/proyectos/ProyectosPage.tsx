@@ -27,6 +27,7 @@ import { ProyectosListView } from './components/ProyectosListView';
 export const ProyectosPage: React.FC = () => {
   const { usuario, unidadActivaId, tienePermiso } = useAuth();
   const queryClient = useQueryClient();
+  const esDesarrollador = usuario?.roles.some(r => ["DESARROLLADOR", "SUPER_ADMIN"].includes(r.toUpperCase())) ?? false;
 
   // Estados de vista y control
   const [vista, setVista] = useState<'cards' | 'lista'>('cards');
@@ -137,6 +138,27 @@ export const ProyectosPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['proyectos'] });
       if (editando) setProyectoDetalle(actualizado);
       setModalAbierto(false);
+    },
+  });
+
+  const cambiarEstadoActividadMutation = useMutation({
+    mutationFn: ({ actividadId, proyectoId, estadoId }: { actividadId: number; proyectoId: number; estadoId: number }) =>
+      apiFetch<ActividadItem>(`/api/actividades/${actividadId}/estado?desdeProyectoId=${proyectoId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ nuevoEstadoActividadId: estadoId, comentario: 'Cambio de estado desde proyecto' }),
+      }),
+    onSuccess: async (_, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['actividades'] }),
+        queryClient.invalidateQueries({ queryKey: ['proyectos'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
+      try {
+        const actualizado = await apiFetch<ProyectoItem>(`/api/proyectos/${variables.proyectoId}`);
+        setProyectoDetalle(actual => actual?.id === actualizado.id ? actualizado : actual);
+      } catch {
+        // La actividad ya se guardó; la lista se actualiza mediante invalidación.
+      }
     },
   });
 
@@ -266,7 +288,7 @@ export const ProyectosPage: React.FC = () => {
               </div>
               <div className="flex items-center gap-2">
                 {proyectoDetalle.creadoPorId === usuario?.id && tienePermiso('proyectos.editar') && <button className="px-3 py-2 rounded-xl border text-xs" onClick={() => abrirEdicion(proyectoDetalle)}>Editar / integrantes</button>}
-                {proyectoDetalle.creadoPorId === usuario?.id && tienePermiso('proyectos.eliminar') && (
+                {(esDesarrollador || (proyectoDetalle.creadoPorId === usuario?.id && tienePermiso('proyectos.eliminar'))) && (
                   <button
                     disabled={archivarMutation.isPending}
                     onClick={() => { if (window.confirm("¿Eliminar lógicamente este proyecto? Se conservará su historial.")) archivarMutation.mutate(proyectoDetalle.id); }}
@@ -320,6 +342,37 @@ export const ProyectosPage: React.FC = () => {
                         <span>Avance: {a.porcentajeAvance}%</span>
                       </div>
                       <progress className="w-full h-2 accent-blue-600" max={100} value={a.porcentajeAvance} aria-label="Avance de actividad" />
+                      {['PENDIENTE', 'EN_REVISION', 'COMPLETADA'].includes(a.estadoCodigo) && (
+                        <label className="block space-y-1">
+                          <span className="font-semibold">Estado de actividad</span>
+                          <select
+                            aria-label={`Estado de ${a.titulo}`}
+                            value={a.estadoActividadId}
+                            disabled={!tienePermiso('actividades.editar') || a.estadoCodigo === 'COMPLETADA' || cambiarEstadoActividadMutation.isPending || !catalogos}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-60"
+                            onChange={event => {
+                              const estadoId = Number(event.target.value);
+                              const destino = catalogos?.estadosActividad.find(e => e.id === estadoId);
+                              if (!destino || estadoId === a.estadoActividadId) return;
+                              if (destino.codigo === 'COMPLETADA' && !window.confirm('¿Marcar esta actividad como completada?')) return;
+                              cambiarEstadoActividadMutation.mutate({ actividadId: a.id, proyectoId: proyectoDetalle.id, estadoId });
+                            }}>
+                            <option value={a.estadoActividadId}>{a.estadoNombre}</option>
+                            {(catalogos?.estadosActividad ?? []).filter(e =>
+                              e.id !== a.estadoActividadId && (
+                                (a.estadoCodigo === 'PENDIENTE' && e.codigo === 'EN_REVISION') ||
+                                (a.estadoCodigo !== 'COMPLETADA' && e.codigo === 'COMPLETADA' && tienePermiso('actividades.cerrar'))
+                              )
+                            ).map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+                          </select>
+                          {cambiarEstadoActividadMutation.isPending && cambiarEstadoActividadMutation.variables?.actividadId === a.id && (
+                            <span role="status" className="text-slate-500">Guardando estado...</span>
+                          )}
+                        </label>
+                      )}
+                      {cambiarEstadoActividadMutation.isError && cambiarEstadoActividadMutation.variables?.actividadId === a.id && (
+                        <p role="alert" className="text-red-600">{cambiarEstadoActividadMutation.error.message}</p>
+                      )}
                     </div>
                   ))}
                 </div>

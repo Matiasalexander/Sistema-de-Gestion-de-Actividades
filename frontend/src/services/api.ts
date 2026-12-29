@@ -201,7 +201,7 @@ export interface ProyectoFase {
 
 export interface ProyectoItem {
   id: number;
-  creadoPorId: number;
+  creadoPorId: number | null;
   codigo: string;
   nombre: string;
   descripcion?: string;
