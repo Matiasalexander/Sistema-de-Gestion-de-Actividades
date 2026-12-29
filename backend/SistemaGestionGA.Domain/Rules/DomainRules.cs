@@ -82,12 +82,16 @@ public static class ReglasNegocioService
         string codigoEstadoActual,
         string codigoEstadoNuevo,
         bool tienePredecesorasIncompletas,
-        bool tieneSubtareasIncompletas)
+        bool tieneSubtareasIncompletas,
+        bool desdeProyecto = false)
     {
         if (string.Equals(codigoEstadoActual, codigoEstadoNuevo, StringComparison.OrdinalIgnoreCase))
             return;
 
-        if (TransicionesActividadValidas.TryGetValue(codigoEstadoActual, out var permitidos) &&
+        var transicionSimplificada = desdeProyecto && codigoEstadoActual == "PENDIENTE" &&
+            (codigoEstadoNuevo == "EN_REVISION" || codigoEstadoNuevo == "COMPLETADA");
+
+        if (!transicionSimplificada && TransicionesActividadValidas.TryGetValue(codigoEstadoActual, out var permitidos) &&
             !permitidos.Contains(codigoEstadoNuevo))
         {
             throw new DomainRuleException(

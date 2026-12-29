@@ -21,7 +21,6 @@ public class ProyectosController(
     ICurrentUserService currentUser, IRealtimeNotificationService notificationService) : ControllerBase
 {
     [HttpGet]
-    [RequierePermiso(PermisosConstantes.ProyectosVer)]
     public async Task<ActionResult<IReadOnlyList<ProyectoDto>>> ListarProyectos(
         [FromQuery] int? unidadId,
         [FromQuery] int? estadoId,
@@ -29,6 +28,7 @@ public class ProyectosController(
         [FromQuery] string? busqueda = null,
         CancellationToken ct = default)
     {
+        ExigirLecturaProyecto();
         var query = db.Proyectos
             .AsNoTracking()
             .Include(p => p.Unidad)
@@ -47,10 +47,10 @@ public class ProyectosController(
 
         if (unidadId.HasValue)
         {
-            currentUser.ExigirAlcanceUnidad(unidadId.Value);
+            if (!EsDesarrollador) currentUser.ExigirAlcanceUnidad(unidadId.Value);
             query = query.Where(p => p.UnidadId == unidadId.Value);
         }
-        else if (!currentUser.AccesoGlobalUnidades)
+        else if (!EsDesarrollador && !currentUser.AccesoGlobalUnidades)
         {
             var unidades = currentUser.UnidadesAutorizadas;
             query = query.Where(p => unidades.Contains(p.UnidadId));
@@ -70,9 +70,9 @@ public class ProyectosController(
     }
 
     [HttpGet("{id:int}")]
-    [RequierePermiso(PermisosConstantes.ProyectosVer)]
     public async Task<ActionResult<ProyectoDto>> ObtenerPorId(int id, CancellationToken ct)
     {
+        ExigirLecturaProyecto();
         var p = await db.Proyectos
             .AsNoTracking()
             .Include(x => x.Unidad)
@@ -87,7 +87,7 @@ public class ProyectosController(
             .FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new DomainRuleException("Proyecto no encontrado.", "NO_ENCONTRADO", 404);
 
-        currentUser.ExigirAlcanceUnidad(p.UnidadId);
+        if (!EsDesarrollador) currentUser.ExigirAlcanceUnidad(p.UnidadId);
         return Ok(MapearProyectoDto(p));
     }
 
@@ -122,7 +122,7 @@ public class ProyectosController(
         };
 
         db.Proyectos.Add(proyecto);
-        await db.SaveChangesAsync(ct);
+        await GuardarProyectoSinDuplicados(ct);
 
         if (dto.IntegrantesIds != null)
         {
@@ -196,7 +196,7 @@ public class ProyectosController(
                 db.ProyectoIntegrantes.Add(new ProyectoIntegrante { ProyectoId = id, UsuarioId = uid, RolProyecto = uid == dto.ResponsableId ? "Responsable" : "Colaborador" });
         }
         db.AuditoriaEventos.Add(new AuditoriaEvento { UsuarioId = currentUser.UsuarioId, NombreUsuario = currentUser.NombreUsuario, Modulo = "Proyectos", Accion = "ActualizarProyecto", Entidad = "Proyecto", EntidadId = id.ToString(), UnidadId = proyecto.UnidadId, Resumen = $"Actualización de {proyecto.Nombre}", IpAddress = currentUser.IpAddress });
-        await db.SaveChangesAsync(ct);
+        await GuardarProyectoSinDuplicados(ct);
         foreach (var uid in nuevos.Where(u => u != currentUser.UsuarioId))
             await notificationService.EnviarNotificacionAsync(uid, "ProyectoAsignado", "Nuevo proyecto", proyecto.Nombre, "/proyectos", ct);
         return await ObtenerPorId(proyecto.Id, ct);
@@ -232,14 +232,12 @@ public class ProyectosController(
     }
 
     [HttpPatch("{id:int}/archivar")]
-    [RequierePermiso(PermisosConstantes.ProyectosEliminar)]
     public async Task<IActionResult> ArchivarProyecto(int id, [FromQuery] bool archivado = true, CancellationToken ct = default)
     {
         var proyecto = await db.Proyectos.FindAsync([id], ct)
             ?? throw new DomainRuleException("Proyecto no encontrado.", "NO_ENCONTRADO", 404);
 
-        currentUser.ExigirAlcanceUnidad(proyecto.UnidadId);
-        ExigirCreador(proyecto);
+        ExigirEliminacion(proyecto, archivado);
         if (!archivado) await ValidarNombre(proyecto.Nombre, id, ct);
         proyecto.Archivado = archivado;
         proyecto.FechaModificacionUtc = DateTime.UtcNow;
@@ -262,7 +260,6 @@ public class ProyectosController(
     }
 
     [HttpDelete("{id:int}")]
-    [RequierePermiso(PermisosConstantes.ProyectosEliminar)]
     public async Task<IActionResult> EliminarProyecto(int id, CancellationToken ct = default)
     {
         var proyecto = await db.Proyectos
@@ -272,63 +269,68 @@ public class ProyectosController(
             .FirstOrDefaultAsync(p => p.Id == id, ct)
             ?? throw new DomainRuleException("Proyecto no encontrado.", "NO_ENCONTRADO", 404);
 
-        currentUser.ExigirAlcanceUnidad(proyecto.UnidadId);
-
-        var tieneActividades = proyecto.Actividades.Any(a => !a.Archivada);
-        if (tieneActividades)
+        ExigirEliminacion(proyecto, true);
+        proyecto.Archivado = true;
+        proyecto.FechaModificacionUtc = DateTime.UtcNow;
+        db.AuditoriaEventos.Add(new AuditoriaEvento
         {
-            proyecto.Archivado = true;
-            proyecto.FechaModificacionUtc = DateTime.UtcNow;
-
-            db.AuditoriaEventos.Add(new AuditoriaEvento
-            {
-                UsuarioId = currentUser.UsuarioId,
-                NombreUsuario = currentUser.NombreUsuario,
-                Modulo = "Proyectos",
-                Accion = "ELIMINAR_PROYECTO_LOGICO",
-                Entidad = "Proyecto",
-                EntidadId = proyecto.Id.ToString(),
-                UnidadId = proyecto.UnidadId,
-                Resumen = $"Archivado del proyecto {proyecto.Codigo} por tener actividades asociadas",
-                IpAddress = currentUser.IpAddress
-            });
-        }
-        else
-        {
-            db.ProyectoIntegrantes.RemoveRange(proyecto.Integrantes);
-            db.ProyectoFases.RemoveRange(proyecto.Fases);
-            db.Proyectos.Remove(proyecto);
-
-            db.AuditoriaEventos.Add(new AuditoriaEvento
-            {
-                UsuarioId = currentUser.UsuarioId,
-                NombreUsuario = currentUser.NombreUsuario,
-                Modulo = "Proyectos",
-                Accion = "ELIMINAR_PROYECTO_FISICO",
-                Entidad = "Proyecto",
-                EntidadId = proyecto.Id.ToString(),
-                UnidadId = proyecto.UnidadId,
-                Resumen = $"Eliminación física del proyecto {proyecto.Codigo}",
-                IpAddress = currentUser.IpAddress
-            });
-        }
+            UsuarioId = currentUser.UsuarioId,
+            NombreUsuario = currentUser.NombreUsuario,
+            Modulo = "Proyectos",
+            Accion = "ELIMINAR_PROYECTO_LOGICO",
+            Entidad = "Proyecto",
+            EntidadId = proyecto.Id.ToString(),
+            UnidadId = proyecto.UnidadId,
+            Resumen = $"Archivado del proyecto {proyecto.Codigo}",
+            IpAddress = currentUser.IpAddress
+        });
 
         await db.SaveChangesAsync(ct);
         return Ok(new { id = proyecto.Id, mensaje = "Proyecto eliminado/archivado exitosamente." });
     }
 
+    private bool EsDesarrollador => User.FindAll(System.Security.Claims.ClaimTypes.Role)
+        .Any(r => string.Equals(r.Value, "DESARROLLADOR", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(r.Value, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase));
+
+    private void ExigirLecturaProyecto()
+    {
+        if (!EsDesarrollador && !currentUser.TienePermiso(PermisosConstantes.ProyectosVer))
+            throw new DomainRuleException("No tienes permiso para consultar proyectos.", "PROHIBIDO", 403);
+    }
+
+    private void ExigirEliminacion(Proyecto proyecto, bool archivado)
+    {
+        if (archivado && EsDesarrollador) return;
+        if (!currentUser.TienePermiso(PermisosConstantes.ProyectosEliminar))
+            throw new DomainRuleException("No tienes permiso para eliminar proyectos.", "PROHIBIDO", 403);
+        currentUser.ExigirAlcanceUnidad(proyecto.UnidadId);
+        ExigirCreador(proyecto);
+    }
+
     private void ExigirCreador(Proyecto proyecto)
     {
-        if (proyecto.CreadoPorId != currentUser.UsuarioId)
+        if (!currentUser.UsuarioId.HasValue || proyecto.CreadoPorId != currentUser.UsuarioId)
             throw new DomainRuleException("Solo el creador puede administrar este proyecto.", "PROHIBIDO", 403);
     }
 
     private async Task ValidarNombre(string nombre, int? excluirId, CancellationToken ct)
     {
-        var normalizado = nombre.Trim().ToLowerInvariant();
+        var normalizado = nombre.Trim();
         if (string.IsNullOrWhiteSpace(normalizado)) throw new DomainRuleException("Captura el nombre del proyecto.");
-        if (await db.Proyectos.AnyAsync(p => !p.Archivado && p.Id != excluirId && p.Nombre.Trim().ToLower() == normalizado, ct))
-            throw new DomainRuleException("Ya existe un proyecto activo con ese nombre.");
+        if (await db.Proyectos.AnyAsync(p => (!excluirId.HasValue || p.Id != excluirId.Value) && EF.Functions.Collate(p.Nombre.Trim(), "Latin1_General_100_CI_AS") == normalizado, ct))
+            throw new DomainRuleException("Ya existe un proyecto con este nombre.", "PROYECTO_NOMBRE_DUPLICADO", 409);
+    }
+
+    private async Task GuardarProyectoSinDuplicados(CancellationToken ct)
+    {
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException sql
+            && (sql.Number == 2601 || sql.Number == 2627)
+            && sql.Message.Contains("UX_Proyectos_NombreNormalizado", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainRuleException("Ya existe un proyecto con este nombre.", "PROYECTO_NOMBRE_DUPLICADO", 409);
+        }
     }
 
     private static ProyectoDto MapearProyectoDto(Proyecto p)
@@ -612,7 +614,7 @@ public class ActividadesController(
 
     [HttpPatch("{id:int}/estado")]
     [RequierePermiso(PermisosConstantes.ActividadesEditar)]
-    public async Task<ActionResult<ActividadDto>> CambiarEstado(int id, [FromBody] CambiarEstadoActividadDto dto, CancellationToken ct)
+    public async Task<ActionResult<ActividadDto>> CambiarEstado(int id, [FromBody] CambiarEstadoActividadDto dto, CancellationToken ct, [FromQuery] int? desdeProyectoId = null)
     {
         var actividad = await db.Actividades
             .Include(a => a.EstadoActividad)
@@ -624,7 +626,21 @@ public class ActividadesController(
 
         currentUser.ExigirAlcanceUnidad(actividad.UnidadId);
 
-        await AplicarCambioEstadoInternoAsync(actividad, dto.NuevoEstadoActividadId, dto.Comentario, ct);
+        if (desdeProyectoId.HasValue)
+        {
+            if (actividad.Archivada || actividad.ProyectoId != desdeProyectoId ||
+                !await db.Proyectos.AnyAsync(p => p.Id == desdeProyectoId.Value && !p.Archivado, ct))
+                throw new DomainRuleException("La actividad no pertenece a un proyecto activo.", "PROYECTO_INVALIDO", 409);
+            if (!currentUser.TienePermiso(PermisosConstantes.ProyectosVer))
+                throw new DomainRuleException("No cuenta con permiso para consultar proyectos.", "PERMISO_INSUFICIENTE", 403);
+            var destino = await db.EstadosActividad.FindAsync([dto.NuevoEstadoActividadId], ct);
+            var origen = actividad.EstadoActividad?.Codigo;
+            if (!((origen == "PENDIENTE" && (destino?.Codigo == "EN_REVISION" || destino?.Codigo == "COMPLETADA")) ||
+                  (origen == "EN_REVISION" && destino?.Codigo == "COMPLETADA")))
+                throw new DomainRuleException("Cambio de estado no permitido desde proyectos.", "TRANSICION_INVALIDA", 409);
+        }
+
+        await AplicarCambioEstadoInternoAsync(actividad, dto.NuevoEstadoActividadId, dto.Comentario, ct, desdeProyectoId.HasValue);
         await db.SaveChangesAsync(ct);
 
         if (actividad.ProyectoId.HasValue)
@@ -817,7 +833,7 @@ public class ActividadesController(
         return await ObtenerPorId(nuevaId, ct);
     }
 
-    private async Task AplicarCambioEstadoInternoAsync(Actividad actividad, int nuevoEstadoId, string? comentario, CancellationToken ct)
+    private async Task AplicarCambioEstadoInternoAsync(Actividad actividad, int nuevoEstadoId, string? comentario, CancellationToken ct, bool desdeProyecto = false)
     {
         var estadoNuevo = await db.EstadosActividad.FindAsync([nuevoEstadoId], ct)
             ?? throw new DomainRuleException("Estado de actividad no encontrado.");
@@ -847,7 +863,7 @@ public class ActividadesController(
             codigoActual,
             estadoNuevo.Codigo,
             predecesorasIncompletas,
-            subtareasIncompletas);
+            subtareasIncompletas, desdeProyecto);
 
         actividad.EstadoActividadId = estadoNuevo.Id;
         actividad.ModificadoPorId = currentUser.UsuarioId;
@@ -1324,4 +1340,3 @@ public class ComentariosYAdjuntosController(
         currentUser.ExigirAlcanceUnidad(unidadId);
     }
 }
-
