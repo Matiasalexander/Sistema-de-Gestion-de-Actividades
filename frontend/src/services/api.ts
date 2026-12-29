@@ -276,6 +276,7 @@ export interface ActividadHistorial {
 
 export interface ActividadItem {
   id: number;
+  creadoPorId: number | null;
   codigo: string;
   proyectoId?: number;
   proyectoCodigo?: string;

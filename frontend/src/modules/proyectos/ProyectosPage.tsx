@@ -28,6 +28,8 @@ export const ProyectosPage: React.FC = () => {
   const { usuario, unidadActivaId, tienePermiso } = useAuth();
   const queryClient = useQueryClient();
   const esDesarrollador = usuario?.roles.some(r => ["DESARROLLADOR", "SUPER_ADMIN"].includes(r.toUpperCase())) ?? false;
+  const puedeEditarActividad = (a: ActividadItem) => esDesarrollador || (!!usuario && a.creadoPorId === usuario.id && tienePermiso('actividades.editar'));
+  const puedeCambiarEstado = (a: ActividadItem) => esDesarrollador || (!!usuario && tienePermiso('actividades.editar') && (a.creadoPorId === usuario.id || a.asignados.some(x => x.usuarioId === usuario.id)));
 
   // Estados de vista y control
   const [vista, setVista] = useState<'cards' | 'lista'>('cards');
@@ -146,13 +148,13 @@ export const ProyectosPage: React.FC = () => {
   const crearActividadProyecto = useMutation({
     mutationFn: async (form: NonNullable<typeof nuevaActividad>) => {
       const proyecto = proyectoDetalle;
-      if (!proyecto || proyecto.id !== form.proyectoId || proyecto.archivado || !tienePermiso(form.actividadId ? 'actividades.editar' : 'actividades.crear')) throw new Error('Proyecto no disponible.');
+      if (!proyecto || proyecto.id !== form.proyectoId || proyecto.archivado || !(esDesarrollador || tienePermiso(form.actividadId ? 'actividades.editar' : 'actividades.crear'))) throw new Error('Proyecto no disponible.');
       const pendiente = catalogos?.estadosActividad.find(e => e.codigo === 'PENDIENTE');
       if ((!form.actividadId && !pendiente) || !form.titulo.trim() || !catalogos?.prioridades.some(p => p.id === form.prioridadId)) throw new Error('Revisa el título, prioridad y catálogo de estados.');
       if (!directorio.some(u => u.id === form.responsableId && u.activo && (u.accesoGlobalUnidades || u.unidades.some(x => x.id === proyecto.unidadId)))) throw new Error('Selecciona un responsable activo con acceso a la unidad.');
       if (form.actividadId) {
         const a = await apiFetch<ActividadItem & { ubicacionId?: number }>(`/api/actividades/${form.actividadId}`);
-        if (a.proyectoId !== proyecto.id || a.archivada) throw new Error('Actividad no disponible en este proyecto.');
+        if (!puedeEditarActividad(a) || a.proyectoId !== proyecto.id || a.archivada) throw new Error('Actividad no disponible en este proyecto.');
         if (a.fechaInicio && form.vencimiento && form.vencimiento < a.fechaInicio.slice(0, 10)) throw new Error('El vencimiento no puede ser anterior al inicio.');
         const responsablesIds = [...new Set([form.responsableId, ...a.asignados.filter(u => !u.esPrincipal).map(u => u.usuarioId)])];
         return apiFetch<ActividadItem>(`/api/actividades/${a.id}`, {
@@ -409,7 +411,7 @@ export const ProyectosPage: React.FC = () => {
                         <span className="font-semibold">{a.estadoNombre} · {a.prioridadNombre}</span>
                       </div>
                       <div className="font-semibold text-sm">{a.titulo}</div>
-                      {tienePermiso('actividades.editar') && !proyectoDetalle.archivado && !a.archivada && (
+                      {puedeEditarActividad(a) && !proyectoDetalle.archivado && !a.archivada && (
                         <button type="button" disabled={!catalogos || crearActividadProyecto.isPending || cambiarEstadoActividadMutation.isPending} className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 font-semibold text-blue-600 disabled:opacity-50" onClick={() => {
                           crearActividadProyecto.reset();
                           setNuevaActividad({ proyectoId: proyectoDetalle.id, actividadId: a.id, titulo: a.titulo, descripcion: a.descripcion ?? '', responsableId: a.asignados.find(u => u.esPrincipal)?.usuarioId ?? a.asignados[0]?.usuarioId ?? 0, prioridadId: a.prioridadId, vencimiento: a.fechaVencimiento?.slice(0, 10) ?? '' });
@@ -427,7 +429,7 @@ export const ProyectosPage: React.FC = () => {
                           <select
                             aria-label={`Estado de ${a.titulo}`}
                             value={a.estadoActividadId}
-                            disabled={!tienePermiso('actividades.editar') || a.estadoCodigo === 'COMPLETADA' || cambiarEstadoActividadMutation.isPending || crearActividadProyecto.isPending || !catalogos}
+                            disabled={!puedeCambiarEstado(a) || a.estadoCodigo === 'COMPLETADA' || cambiarEstadoActividadMutation.isPending || crearActividadProyecto.isPending || !catalogos}
                             className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-60"
                             onChange={event => {
                               const estadoId = Number(event.target.value);

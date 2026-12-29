@@ -45,6 +45,8 @@ export const ActividadesPage: React.FC = () => {
 
   //tiene permisos
   const { unidadActivaId, tienePermiso, usuario } = useAuth();
+  const esDesarrollador = usuario?.roles.some(r => ['DESARROLLADOR', 'SUPER_ADMIN'].includes(r.toUpperCase())) ?? false;
+  const puedeCambiarEstado = (a: ActividadItem) => esDesarrollador || (!!usuario && tienePermiso('actividades.editar') && (a.creadoPorId === usuario.id || a.asignados.some(x => x.usuarioId === usuario.id)));
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -556,6 +558,7 @@ setProyectoId(proyectos[0]?.id);
                       <select
                         aria-label={`Cambiar estado de ${a.codigo}`}
                         value={a.estadoActividadId}
+                        disabled={!puedeCambiarEstado(a) || cambiarEstadoMutation.isPending}
                         onChange={(e) =>
                           cambiarEstadoMutation.mutate({
                             id: a.id,

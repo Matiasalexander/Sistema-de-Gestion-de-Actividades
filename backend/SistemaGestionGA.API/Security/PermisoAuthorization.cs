@@ -22,7 +22,10 @@ public class PermisoAuthorizationHandler : AuthorizationHandler<PermisoRequireme
                       string.Equals(context.User.FindFirst("acceso_global")?.Value, "true", StringComparison.OrdinalIgnoreCase) ||
                       string.Equals(context.User.FindFirst("accesoGlobalUnidades")?.Value, "true", StringComparison.OrdinalIgnoreCase);
 
-        var tienePermiso = esAdmin || context.User.FindAll("permiso")
+        var esDesarrolladorActividades = requirement.Permiso.StartsWith("actividades.", StringComparison.OrdinalIgnoreCase) &&
+            context.User.FindAll(System.Security.Claims.ClaimTypes.Role).Any(r => string.Equals(r.Value, "DESARROLLADOR", StringComparison.OrdinalIgnoreCase));
+
+        var tienePermiso = esAdmin || esDesarrolladorActividades || context.User.FindAll("permiso")
             .Any(c => string.Equals(c.Value, requirement.Permiso, StringComparison.OrdinalIgnoreCase));
 
         if (tienePermiso)

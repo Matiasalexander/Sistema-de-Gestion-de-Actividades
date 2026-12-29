@@ -382,6 +382,16 @@ public class ActividadesController(
     ICurrentUserService currentUser,
     IRealtimeNotificationService notificationService) : ControllerBase
 {
+    private bool EsDesarrollador => User.FindAll(System.Security.Claims.ClaimTypes.Role)
+        .Any(r => string.Equals(r.Value, "DESARROLLADOR", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(r.Value, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase));
+
+    private void ExigirPropiedad(Actividad actividad)
+    {
+        if (!EsDesarrollador && (!currentUser.UsuarioId.HasValue || actividad.CreadoPorId != currentUser.UsuarioId))
+            throw new DomainRuleException("Solo el creador puede editar esta actividad.", "PROHIBIDO", 403);
+    }
+
     [HttpGet]
     [RequierePermiso(PermisosConstantes.ActividadesVer)]
     public async Task<ActionResult<IReadOnlyList<ActividadDto>>> ListarActividades(
@@ -402,10 +412,10 @@ public class ActividadesController(
 
         if (unidadId.HasValue)
         {
-            currentUser.ExigirAlcanceUnidad(unidadId.Value);
+            if (!EsDesarrollador) currentUser.ExigirAlcanceUnidad(unidadId.Value);
             query = query.Where(a => a.UnidadId == unidadId.Value);
         }
-        else if (!currentUser.AccesoGlobalUnidades)
+        else if (!EsDesarrollador && !currentUser.AccesoGlobalUnidades)
         {
             var unidades = currentUser.UnidadesAutorizadas;
             query = query.Where(a => unidades.Contains(a.UnidadId));
@@ -451,7 +461,7 @@ public class ActividadesController(
         var act = await ConstruirQueryCompleta().FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new DomainRuleException("Actividad no encontrada.", "NO_ENCONTRADO", 404);
 
-        currentUser.ExigirAlcanceUnidad(act.UnidadId);
+        if (!EsDesarrollador) currentUser.ExigirAlcanceUnidad(act.UnidadId);
         return Ok(MapearActividadDto(act));
     }
 
@@ -459,7 +469,7 @@ public class ActividadesController(
     [RequierePermiso(PermisosConstantes.ActividadesCrear)]
     public async Task<ActionResult<ActividadDto>> CrearActividad([FromBody] GuardarActividadDto dto, CancellationToken ct)
     {
-        currentUser.ExigirAlcanceUnidad(dto.UnidadId);
+        if (!EsDesarrollador) currentUser.ExigirAlcanceUnidad(dto.UnidadId);
 
 
         await ValidarUbicacionAsync(
@@ -557,8 +567,9 @@ public class ActividadesController(
             .FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new DomainRuleException("Actividad no encontrada.", "NO_ENCONTRADO", 404);
 
-        currentUser.ExigirAlcanceUnidad(actividad.UnidadId);
-        currentUser.ExigirAlcanceUnidad(dto.UnidadId);
+        ExigirPropiedad(actividad);
+        if (!EsDesarrollador) currentUser.ExigirAlcanceUnidad(actividad.UnidadId);
+        if (!EsDesarrollador) currentUser.ExigirAlcanceUnidad(dto.UnidadId);
         await ValidarUbicacionAsync(
     dto.UbicacionId,
     dto.UnidadId,
@@ -617,6 +628,7 @@ public class ActividadesController(
     public async Task<ActionResult<ActividadDto>> CambiarEstado(int id, [FromBody] CambiarEstadoActividadDto dto, CancellationToken ct, [FromQuery] int? desdeProyectoId = null)
     {
         var actividad = await db.Actividades
+            .Include(a => a.Asignados)
             .Include(a => a.EstadoActividad)
             .Include(a => a.Checklists)
             .Include(a => a.Subtareas).ThenInclude(s => s.EstadoActividad)
@@ -624,14 +636,18 @@ public class ActividadesController(
             .FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new DomainRuleException("Actividad no encontrada.", "NO_ENCONTRADO", 404);
 
-        currentUser.ExigirAlcanceUnidad(actividad.UnidadId);
+        if (!EsDesarrollador) currentUser.ExigirAlcanceUnidad(actividad.UnidadId);
+
+        if (!EsDesarrollador && (!currentUser.UsuarioId.HasValue ||
+            (actividad.CreadoPorId != currentUser.UsuarioId && !actividad.Asignados.Any(x => x.UsuarioId == currentUser.UsuarioId))))
+            throw new DomainRuleException("Solo el creador o un responsable puede cambiar el estado.", "PROHIBIDO", 403);
 
         if (desdeProyectoId.HasValue)
         {
             if (actividad.Archivada || actividad.ProyectoId != desdeProyectoId ||
                 !await db.Proyectos.AnyAsync(p => p.Id == desdeProyectoId.Value && !p.Archivado, ct))
                 throw new DomainRuleException("La actividad no pertenece a un proyecto activo.", "PROYECTO_INVALIDO", 409);
-            if (!currentUser.TienePermiso(PermisosConstantes.ProyectosVer))
+            if (!EsDesarrollador && !currentUser.TienePermiso(PermisosConstantes.ProyectosVer))
                 throw new DomainRuleException("No cuenta con permiso para consultar proyectos.", "PERMISO_INSUFICIENTE", 403);
             var destino = await db.EstadosActividad.FindAsync([dto.NuevoEstadoActividadId], ct);
             var origen = actividad.EstadoActividad?.Codigo;
