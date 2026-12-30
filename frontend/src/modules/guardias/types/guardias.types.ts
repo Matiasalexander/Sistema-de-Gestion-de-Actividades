@@ -2,38 +2,36 @@ export type EstadoGuardia = 'Activa' | 'Pendiente' | 'Completada' | 'Cancelada';
 export interface GuardiaDto {
     id: number;
     titulo: string;
-    unidadId: number;
-unidadNombre: string;
-ubicacionId?:number  | null;
-ubicacionNombre?:string | null;
+    unidadId?: number | null;
+    unidadNombre?: string | null;
+    ubicacionId?: number | null;
+    ubicacionNombre?: string | null;
     fecha: string;
-    horaInicio?:string;
-    horaFin?:string;
-    idUsuario?:number | string;
-    usuarioId?:number | string;
-    usuarioAsignado?:string;
-        usuarioNombre?:string;
-    usuarioEmail?:string;
+    horaInicio?: string;
+    horaFin?: string;
+    idUsuario?: number | string;
+    usuarioId?: number | string;
+    usuarioAsignado?: string;
+    usuarioNombre?: string;
+    usuarioEmail?: string;
     estado: EstadoGuardia;
     estadoPago: string;
-    observaciones?:string;
-    montoEstimado?:number;
-    idCorte?:number | null;
-    folio?:string;
+    observaciones?: string;
+    montoEstimado?: number;
+    idCorte?: number | null;
+    folio?: string;
     esGuardiaAdicional?: boolean;
-motivoGuardiaAdicional?: string | null;
-montoPago: number;
+    motivoGuardiaAdicional?: string | null;
+    montoPago: number;
 }
-  export interface CreateGuardiaDto {
+export interface CreateGuardiaDto {
     titulo: string;
-    unidadId: number;
-    ubicacionId: number | null;
     fecha: string;
     esDiaFestivo: boolean;
-    motivoDiaFestivo?:string | null;
+    motivoDiaFestivo?: string | null;
     esGuardiaAdicional: boolean;
-    motivoGuardiaAdicional?:string  | null;
-  }
+    motivoGuardiaAdicional?: string | null;
+}
 export interface DetalleGuardiaDto extends GuardiaDto {
   fechaCreacion?: string;
   creadoPor?: string;

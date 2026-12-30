@@ -20,6 +20,9 @@ import { StatusBadge } from '../../components/StatusBadge';
 import '../../styles/TablerosPage.css';
 
 export const TablerosPage: React.FC = () => {
+  //mostrar solo mis actividades
+  const [mostrarSoloMias, setMostrarSoloMias] = useState(false);
+
   const { unidadActivaId, usuario } = useAuth();
   const queryClient = useQueryClient();
 
@@ -34,9 +37,10 @@ export const TablerosPage: React.FC = () => {
     useState<string | null>(null);
 
   // Referencias para sincronizar las barras de desplazamiento.
-  const kanbanTopRef = useRef<HTMLDivElement>(null);
-  const kanbanTopContentRef = useRef<HTMLDivElement>(null);
-  const kanbanScrollRef = useRef<HTMLDivElement>(null);
+// Referencias para sincronizar las barras de desplazamiento.
+const kanbanTopRef = useRef<HTMLDivElement>(null);
+const kanbanTopContentRef = useRef<HTMLDivElement>(null);
+const kanbanWrapperRef = useRef<HTMLDivElement>(null);
 
   // =====================================================
   // CONSULTAS
@@ -116,42 +120,30 @@ export const TablerosPage: React.FC = () => {
   // =====================================================
   // SINCRONIZACIÓN DE SCROLL KANBAN
   // =====================================================
+// =====================================================
+// SINCRONIZACIÓN DE SCROLL KANBAN
+// =====================================================
 
-  useEffect(() => {
-    if (vista !== 'kanban') return;
+useEffect(() => {
+  if (vista !== 'kanban') return;
 
-    const board = kanbanScrollRef.current?.querySelector<HTMLDivElement>(
-      '.kanban-board'
-    );
+  const wrapper = kanbanWrapperRef.current;
+  const board = wrapper?.querySelector<HTMLDivElement>('.kanban-board');
+  const topContent = kanbanTopContentRef.current;
 
-    const topContent = kanbanTopContentRef.current;
-    const topScroll = kanbanTopRef.current;
-    const bottomScroll = kanbanScrollRef.current;
+  if (!board || !topContent) return;
 
-    if (!board || !topContent || !topScroll || !bottomScroll) {
-      return;
-    }
+  const actualizarAncho = () => {
+    topContent.style.width = `${board.scrollWidth}px`;
+  };
 
-    const actualizarAncho = () => {
-      // La barra superior debe tener el mismo ancho desplazable
-      // que el tablero inferior.
-      topContent.style.width = `${board.scrollWidth}px`;
+  actualizarAncho();
 
-      // Mantener la posición actual después de actualizar el ancho.
-      if (
-        Math.abs(topScroll.scrollLeft - bottomScroll.scrollLeft) > 1
-      ) {
-        topScroll.scrollLeft = bottomScroll.scrollLeft;
-      }
-    };
+  const observer = new ResizeObserver(actualizarAncho);
+  observer.observe(board);
 
-    actualizarAncho();
-
-    const observer = new ResizeObserver(actualizarAncho);
-    observer.observe(board);
-
-    return () => observer.disconnect();
-  }, [vista, catalogos, actividades]);
+  return () => observer.disconnect();
+}, [vista, catalogos, actividades, mostrarSoloMias]);
 
   // =====================================================
   // RENDER
@@ -217,123 +209,149 @@ export const TablerosPage: React.FC = () => {
           KANBAN
       ================================================= */}
 
-      {vista === 'kanban' && (
-        <section className="kanban-container">
+{vista === 'kanban' && (
+  <section className="kanban-container">
 
-          {/* BARRA DE DESPLAZAMIENTO SUPERIOR */}
-          <div
-            ref={kanbanTopRef}
-            className="kanban-scroll-top"
-            onScroll={(e) => {
-              const posicion = e.currentTarget.scrollLeft;
-              const tablero = kanbanScrollRef.current;
+    {/* FILTRO DE ACTIVIDADES */}
+    <div className="kanban-filters">
+      <label className="kanban-filter-checkbox">
+        <input
+          type="checkbox"
+          checked={mostrarSoloMias}
+          onChange={(e) => setMostrarSoloMias(e.target.checked)}
+        />
+        <span>Mostrar únicamente mis actividades</span>
+      </label>
+    </div>
 
-              if (
-                tablero &&
-                Math.abs(tablero.scrollLeft - posicion) > 1
-              ) {
-                tablero.scrollLeft = posicion;
-              }
-            }}
-            aria-label="Desplazamiento horizontal del tablero Kanban"
-          >
+    {/* BARRA DE DESPLAZAMIENTO SUPERIOR */}
+    <div
+      ref={kanbanTopRef}
+      className="kanban-scroll-top"
+      onScroll={(e) => {
+        const wrapper = kanbanWrapperRef.current;
+
+        if (!wrapper) return;
+
+        const nuevaPosicion = e.currentTarget.scrollLeft;
+
+        if (Math.abs(wrapper.scrollLeft - nuevaPosicion) > 1) {
+          wrapper.scrollLeft = nuevaPosicion;
+        }
+      }}
+      aria-label="Desplazamiento horizontal del tablero"
+    >
+      <div
+        ref={kanbanTopContentRef}
+        className="kanban-scroll-top-content"
+      />
+    </div>
+
+    {/* TABLERO KANBAN */}
+    <div
+      ref={kanbanWrapperRef}
+      className="kanban-wrapper"
+      onScroll={(e) => {
+        const top = kanbanTopRef.current;
+
+        if (!top) return;
+
+        const nuevaPosicion = e.currentTarget.scrollLeft;
+
+        if (Math.abs(top.scrollLeft - nuevaPosicion) > 1) {
+          top.scrollLeft = nuevaPosicion;
+        }
+      }}
+    >
+      <div className="kanban-board">
+
+        {catalogos?.estadosActividad.map((col) => {
+
+          const actividadesFiltradas = mostrarSoloMias
+            ? misActividades
+            : actividades;
+
+          const tarjetas = actividadesFiltradas.filter(
+            (a) => a.estadoActividadId === col.id
+          );
+
+          return (
             <div
-              ref={kanbanTopContentRef}
-              className="kanban-scroll-top-content"
-            />
-          </div>
+              key={col.id}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => handleDrop(col.id)}
+              className="kanban-column"
+            >
 
-          {/* TABLERO KANBAN */}
-          <div
-            ref={kanbanScrollRef}
-            className="kanban-wrapper"
-            onScroll={(e) => {
-              const posicion = e.currentTarget.scrollLeft;
-              const barraSuperior = kanbanTopRef.current;
+              {/* ENCABEZADO DE COLUMNA */}
+              <div className="kanban-column-header">
+                <div className="kanban-column-title">
+                  <span
+                    className="kanban-color-dot"
+                    style={{ backgroundColor: col.colorHex }}
+                  />
+                  <span>{col.nombre}</span>
+                </div>
 
-              if (
-                barraSuperior &&
-                Math.abs(barraSuperior.scrollLeft - posicion) > 1
-              ) {
-                barraSuperior.scrollLeft = posicion;
-              }
-            }}
-          >
-            <div className="kanban-board">
-              {catalogos?.estadosActividad.map((col) => {
-                const tarjetas = actividades.filter(
-                  (a) => a.estadoActividadId === col.id
-                );
+                <span className="kanban-count">
+                  {tarjetas.length}
+                </span>
+              </div>
 
-                return (
-                  <div
-                    key={col.id}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => handleDrop(col.id)}
-                    className="kanban-column"
+              {/* TARJETAS */}
+              <div className="kanban-cards">
+                {tarjetas.map((t) => (
+                  <article
+                    key={t.id}
+                    draggable
+                    onDragStart={() =>
+                      setActividadArrastradaId(t.id)
+                    }
+                    className="kanban-card"
                   >
-                    <div className="kanban-column-header">
-                      <div className="kanban-column-title">
-                        <span
-                          className="kanban-color-dot"
-                          style={{ backgroundColor: col.colorHex }}
-                        />
-                        <span>{col.nombre}</span>
-                      </div>
 
-                      <span className="kanban-count">
-                        {tarjetas.length}
+                    <div className="kanban-card-top">
+                      <span className="kanban-code">
+                        {t.codigo}
+                      </span>
+
+                      <StatusBadge
+                        label={t.prioridadNombre}
+                        colorHex={t.prioridadColor}
+                      />
+                    </div>
+
+                    <h3 className="kanban-card-title">
+                      {t.titulo}
+                    </h3>
+
+                    <p className="kanban-card-project">
+                      {t.proyectoNombre || t.unidadNombre}
+                    </p>
+
+                    <div className="kanban-card-footer">
+                      <span>
+                        {t.fechaVencimiento || 'Sin fecha'}
+                      </span>
+
+                      <span className="kanban-progress">
+                        {t.porcentajeAvance}%
                       </span>
                     </div>
 
-                    <div className="kanban-cards">
-                      {tarjetas.map((t) => (
-                        <article
-                          key={t.id}
-                          draggable
-                          onDragStart={() =>
-                            setActividadArrastradaId(t.id)
-                          }
-                          className="kanban-card"
-                        >
-                          <div className="kanban-card-top">
-                            <span className="kanban-code">
-                              {t.codigo}
-                            </span>
+                  </article>
+                ))}
+              </div>
 
-                            <StatusBadge
-                              label={t.prioridadNombre}
-                              colorHex={t.prioridadColor}
-                            />
-                          </div>
-
-                          <h3 className="kanban-card-title">
-                            {t.titulo}
-                          </h3>
-
-                          <p className="kanban-card-project">
-                            {t.proyectoNombre || t.unidadNombre}
-                          </p>
-
-                          <div className="kanban-card-footer">
-                            <span>
-                              {t.fechaVencimiento || 'Sin fecha'}
-                            </span>
-
-                            <span className="kanban-progress">
-                              {t.porcentajeAvance}%
-                            </span>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
             </div>
-          </div>
-        </section>
-      )}
+          );
+        })}
+
+      </div>
+    </div>
+
+  </section>
+)}
 
       {/* =================================================
           GANTT

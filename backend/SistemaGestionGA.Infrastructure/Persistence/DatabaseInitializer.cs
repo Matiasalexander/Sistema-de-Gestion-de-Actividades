@@ -40,7 +40,7 @@ public static class DatabaseInitializer
                             [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
                             [Folio] NVARCHAR(50) NOT NULL UNIQUE,
                             [UsuarioId] INT NOT NULL,
-                            [UnidadId] INT NOT NULL,
+                            [UnidadId] INT NULL,
                             [DepartamentoId] INT NULL,
                             [Fecha] DATE NOT NULL,
                             [HoraInicioTurno] TIME NULL,

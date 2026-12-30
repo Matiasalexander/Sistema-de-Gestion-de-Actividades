@@ -18,7 +18,7 @@ public record GuardiaDto(
     int UsuarioId,
     string UsuarioNombre,
     string UsuarioEmail,
-    int UnidadId,
+    int? UnidadId,
     string UnidadNombre,
     int? DepartamentoId,
     string? DepartamentoNombre,
@@ -33,10 +33,10 @@ public record GuardiaDto(
     decimal MontoPago,
     int TotalActividades,
     DateTime FechaCreacionUtc,
-IReadOnlyList<GuardiaActividadDto>? Actividades = null,
-IReadOnlyList<ActividadGeneralGuardiaDto>? ActividadesGenerales = null,
-int? UbicacionId = null,
-string? UbicacionNombre = null
+    IReadOnlyList<GuardiaActividadDto>? Actividades = null,
+    IReadOnlyList<ActividadGeneralGuardiaDto>? ActividadesGenerales = null,
+    int? UbicacionId = null,
+    string? UbicacionNombre = null
 );
 
 // =======================================================
@@ -48,10 +48,6 @@ public record CrearGuardiaDto(
     string Titulo,
 
     [Required]
-    [Range(1, int.MaxValue)]
-    int UnidadId,
-
-    [Required]
     DateOnly Fecha,
 
     bool EsDiaFestivo,
@@ -61,10 +57,12 @@ public record CrearGuardiaDto(
 
     bool EsGuardiaAdicional,
 
-[MaxLength(1000)]
-string? MotivoGuardiaAdicional,
+    [MaxLength(1000)]
+    string? MotivoGuardiaAdicional,
 
-int? UbicacionId = null
+    int? UnidadId = null,
+
+    int? UbicacionId = null
 );
 
 // =======================================================

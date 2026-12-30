@@ -95,33 +95,31 @@ public class GuardiasController(
         return usuario;
     }
 
-private async Task ValidarUbicacionAsync(
-    int? ubicacionId,
-    int unidadId,
-    CancellationToken ct)
-{
-    // Se permite null para conservar compatibilidad
-    // con unidades que todavía no tienen ubicaciones.
-    if (!ubicacionId.HasValue)
-        return;
-
-    var ubicacionValida = await db.Ubicaciones
-        .AsNoTracking()
-        .AnyAsync(
-            u => u.Id == ubicacionId.Value
-                 && u.UnidadId == unidadId
-                 && u.Activa,
-            ct);
-
-    if (!ubicacionValida)
+    private async Task ValidarUbicacionAsync(
+        int? ubicacionId,
+        int? unidadId,
+        CancellationToken ct)
     {
-        throw new DomainRuleException(
-            "La ubicación seleccionada no existe, "
-            + "está inactiva o no pertenece a la unidad seleccionada.",
-            "UBICACION_INVALIDA",
-            400);
+        if (!ubicacionId.HasValue)
+            return;
+
+        var ubicacionValida = await db.Ubicaciones
+            .AsNoTracking()
+            .AnyAsync(
+                u => u.Id == ubicacionId.Value
+                     && (!unidadId.HasValue || u.UnidadId == unidadId.Value)
+                     && u.Activa,
+                ct);
+
+        if (!ubicacionValida)
+        {
+            throw new DomainRuleException(
+                "La ubicación seleccionada no existe, "
+                + "está inactiva o no pertenece a la unidad seleccionada.",
+                "UBICACION_INVALIDA",
+                400);
+        }
     }
-}
     // ======================================================
     // GET /api/guardias
     // LISTADO Y FILTROS
@@ -1171,26 +1169,34 @@ Console.WriteLine("===========================");
         }
 
         // --------------------------------------------------
-        // VALIDAR UNIDAD
+        // VALIDAR UNIDAD Y UBICACIÓN (OPCIONALES)
         // --------------------------------------------------
 
-        var unidadExiste = await db.Unidades
-            .AsNoTracking()
-            .AnyAsync(u => u.Id == dto.UnidadId, ct);
+        int? unidadId = dto.UnidadId is > 0 ? dto.UnidadId : null;
+        int? ubicacionId = dto.UbicacionId is > 0 ? dto.UbicacionId : null;
 
-        if (!unidadExiste)
+        if (unidadId.HasValue)
         {
-            throw new DomainRuleException(
-                "La unidad seleccionada no existe.",
-                "UNIDAD_INVALIDA",
-                400);
+            var unidadExiste = await db.Unidades
+                .AsNoTracking()
+                .AnyAsync(u => u.Id == unidadId.Value, ct);
+
+            if (!unidadExiste)
+            {
+                throw new DomainRuleException(
+                    "La unidad seleccionada no existe.",
+                    "UNIDAD_INVALIDA",
+                    400);
+            }
         }
 
-        await ValidarUbicacionAsync(
-            dto.UbicacionId,
-            dto.UnidadId,
-            ct
-        );
+        if (ubicacionId.HasValue)
+        {
+            await ValidarUbicacionAsync(
+                ubicacionId,
+                unidadId,
+                ct);
+        }
 
         // --------------------------------------------------
         // TRANSACCIÓN Y CONTROL DE DUPLICADOS
@@ -1265,8 +1271,8 @@ Console.WriteLine("===========================");
                 UsuarioId = usuario.Id,
                 NombreUsuario = usuario.NombreCompleto,
 
-                UnidadId = dto.UnidadId,
-                UbicacionId = dto.UbicacionId,
+                UnidadId = unidadId,
+                UbicacionId = ubicacionId,
                 DepartamentoId = usuario.DepartamentoId,
 
                 Fecha = dto.Fecha,
@@ -1313,17 +1319,26 @@ Console.WriteLine("===========================");
                 .Reference(g => g.Usuario)
                 .LoadAsync(ct);
 
-            await db.Entry(guardia)
-                .Reference(g => g.Unidad)
-                .LoadAsync(ct);
-
-            await db.Entry(guardia)
-                .Reference(g => g.Departamento)
-                .LoadAsync(ct);
-
+            if (guardia.UnidadId.HasValue)
+            {
                 await db.Entry(guardia)
-    .Reference(g => g.Ubicacion)
-    .LoadAsync(ct);
+                    .Reference(g => g.Unidad)
+                    .LoadAsync(ct);
+            }
+
+            if (guardia.DepartamentoId.HasValue)
+            {
+                await db.Entry(guardia)
+                    .Reference(g => g.Departamento)
+                    .LoadAsync(ct);
+            }
+
+            if (guardia.UbicacionId.HasValue)
+            {
+                await db.Entry(guardia)
+                    .Reference(g => g.Ubicacion)
+                    .LoadAsync(ct);
+            }
 
             var resultado =
                 MapearGuardiaDto(

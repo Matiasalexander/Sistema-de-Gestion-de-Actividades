@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
-import { apiFetch, UsuarioLista, type UnidadItem } from "../../services/api";
+import { apiFetch, UsuarioLista } from "../../services/api";
 import ModalNuevaActividad from "../../modules/guardias/components/ModalNuevaActividad";
 import "../../styles/GuardiasPage.css";
 //.
@@ -60,14 +60,6 @@ interface GuardiaCorteGuardiaPreviewDto {
   ubicacionNombre?: string | null;
 }
 
-interface UbicacionItem {
-  id: number;
-  unidadId: number;
-  unidadNombre: string;
-  nombre: string;
-  direccion?: string | null;
-  activa: boolean;
-}
 const formatearFechaLocal = (fecha: Date): string => {
   const anio = fecha.getFullYear();
   const mes = String(fecha.getMonth() + 1).padStart(2, "0");
@@ -88,15 +80,7 @@ export const GuardiasPage: React.FC = () => {
   };
   //hooks
   const navigate = useNavigate();
-  //componente para obtener unidades
-  const { data: unidades = [], isLoading: cargandoUnidades } = useQuery<
-    UnidadItem[]
-  >({
-    queryKey: ["unidades"],
-    queryFn: () => apiFetch<UnidadItem[]>("/api/unidades"),
-    
-  });
-  
+
   //ESTADO PARA LA NUEVA ACTIVIDAD DENTO DEL MODAL DE DETALLE
   const [nuevaActividadTexto, setNuevaActividadTexto] = useState("");
   //VINCULAR ACTIVIDAD A LA GUARDIA ABIERTA
@@ -133,8 +117,7 @@ export const GuardiasPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ["guardias"] });
     },
   });
-  //OBTENER UNIDAD
-  const { usuario, unidadActivaId, tienePermiso } = useAuth();
+  const { usuario } = useAuth();
   const queryClient = useQueryClient();
 
   //consulta los usuarios para obtener los IDS reales
@@ -174,20 +157,15 @@ export const GuardiasPage: React.FC = () => {
   // Formulario nueva guardia
   const [nuevoForm, setNuevoForm] = useState<{
     titulo: string;
-    unidadId: number;
-    ubicacionId: number | null;
     fecha: string;
     horaInicio: string;
     horaFin: string;
     usuarioId: number;
-
     observaciones: string;
     esDiaFestivo: boolean;
     motivoDiaFestivo: string;
   }>({
     titulo: "",
-    unidadId: unidadActivaId || 0,
-    ubicacionId: null,
     fecha: new Date().toISOString().slice(0, 10),
     horaInicio: "08:00",
     horaFin: "16:00",
@@ -195,19 +173,6 @@ export const GuardiasPage: React.FC = () => {
     observaciones: "",
     esDiaFestivo: false,
     motivoDiaFestivo: "",
-  });
-
-  // Consulta de ubicaciones (debe ir después de nuevoForm)
-  const {
-    data: ubicaciones = [],
-    isLoading: cargandoUbicaciones,
-  } = useQuery<UbicacionItem[]>({
-    queryKey: ["ubicaciones", nuevoForm.unidadId],
-    queryFn: () =>
-      apiFetch<UbicacionItem[]>(
-        `/api/unidades/${nuevoForm.unidadId}/ubicaciones`,
-      ),
-    enabled: modalCrearAbierto && nuevoForm.unidadId > 0,
   });
 
   useEffect(() => {
@@ -265,8 +230,6 @@ export const GuardiasPage: React.FC = () => {
     mutationFn: (form: typeof nuevoForm) => {
       const payload: CreateGuardiaDto = {
         titulo: form.titulo.trim(),
-        unidadId: Number(form.unidadId),
-        ubicacionId: form.ubicacionId,
         fecha: form.fecha,
         esDiaFestivo: form.esDiaFestivo,
         motivoDiaFestivo: form.esDiaFestivo
@@ -290,12 +253,10 @@ export const GuardiasPage: React.FC = () => {
       setModalCrearAbierto(false);
       setNuevoForm({
         titulo: "",
-        unidadId: unidadActivaId || 0,
-        ubicacionId: null,
         fecha: new Date().toISOString().slice(0, 10),
         horaInicio: "08:00",
         horaFin: "16:00",
-        usuarioId: directorio[0]?.id || 1,
+        usuarioId: usuario?.id || directorio[0]?.id || 1,
         observaciones: "",
         esDiaFestivo: false,
         motivoDiaFestivo: "",
@@ -393,7 +354,7 @@ export const GuardiasPage: React.FC = () => {
     return guardias.filter((g) => g.fecha?.slice(0, 10) === fechaFiltroStr);
   }, [guardias, fechaSeleccionada]);
 
-  // Filtrado por buscador (incluye ubicación)
+  // Filtrado por buscador
   const guardiasFiltradas = useMemo(() => {
     if (!busqueda.trim()) return guardias;
 
@@ -402,9 +363,12 @@ export const GuardiasPage: React.FC = () => {
     return guardias.filter(
       (g) =>
         g.titulo.toLowerCase().includes(query) ||
-        g.unidadNombre.toLowerCase().includes(query) ||
+        (g.unidadNombre &&
+          g.unidadNombre.toLowerCase().includes(query)) ||
         (g.ubicacionNombre &&
           g.ubicacionNombre.toLowerCase().includes(query)) ||
+        (g.usuarioNombre &&
+          g.usuarioNombre.toLowerCase().includes(query)) ||
         (g.usuarioAsignado &&
           g.usuarioAsignado.toLowerCase().includes(query)),
     );
@@ -482,7 +446,7 @@ export const GuardiasPage: React.FC = () => {
               </svg>
               <input
                 type="text"
-                placeholder="Buscar guardias, ubicaciones, personal..."
+                placeholder="Buscar guardias, personal..."
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
               />
@@ -704,10 +668,22 @@ export const GuardiasPage: React.FC = () => {
                         <div className="ga-app-time">{g.fecha}</div>
                         <div className="ga-app-content">
                           <div className="ga-app-title">{g.titulo}</div>
-                          <div className="ga-app-location">
-                            {g.unidadNombre}
-                            {g.ubicacionNombre && ` · ${g.ubicacionNombre}`}
-                          </div>
+                          {((g.unidadNombre &&
+                            g.unidadNombre !== "Sin unidad") ||
+                            g.ubicacionNombre) && (
+                            <div className="ga-app-location">
+                              {g.unidadNombre &&
+                              g.unidadNombre !== "Sin unidad"
+                                ? g.unidadNombre
+                                : ""}
+                              {g.unidadNombre &&
+                              g.unidadNombre !== "Sin unidad" &&
+                              g.ubicacionNombre
+                                ? " · "
+                                : ""}
+                              {g.ubicacionNombre || ""}
+                            </div>
+                          )}
                           <span className={`ga-app-pill ga-pill-${g.estado}`}>
                             {g.usuarioNombre ||
                               g.usuarioAsignado ||
@@ -911,81 +887,6 @@ export const GuardiasPage: React.FC = () => {
                 />
               </div>
 
-              <div className="ga-form-field">
-                <label>Unidad de negocio</label>
-
-                <select
-                  required
-                  value={nuevoForm.unidadId}
-                  disabled={cargandoUnidades}
-                  onChange={(e) =>
-                    setNuevoForm({
-                      ...nuevoForm,
-                      unidadId: Number(e.target.value),
-                      ubicacionId: null,
-                    })
-                  }
-                >
-                  <option value={0}>
-                    {cargandoUnidades
-                      ? "Cargando unidades..."
-                      : "Selecciona una unidad"}
-                  </option>
-
-                  {unidades
-                    .filter((unidad) => unidad.activa)
-                    .map((unidad) => (
-                      <option key={unidad.id} value={unidad.id}>
-                        {unidad.nombre}
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <div className="ga-form-field">
-                <label>Ubicación</label>
-
-                <select
-                  value={nuevoForm.ubicacionId ?? ""}
-                  onChange={(e) =>
-                    setNuevoForm({
-                      ...nuevoForm,
-                      ubicacionId: e.target.value
-                        ? Number(e.target.value)
-                        : null,
-                    })
-                  }
-                  disabled={
-                    cargandoUbicaciones ||
-                    ubicaciones.filter((u) => u.activa).length === 0
-                  }
-                >
-                  <option value="">
-                    {cargandoUbicaciones
-                      ? "Cargando ubicaciones..."
-                      : ubicaciones.filter((u) => u.activa).length === 0
-                        ? "Sin ubicaciones activas"
-                        : "Seleccionar ubicación"}
-                  </option>
-
-                  {ubicaciones
-                    .filter((ubicacion) => ubicacion.activa)
-                    .map((ubicacion) => (
-                      <option key={ubicacion.id} value={ubicacion.id}>
-                        {ubicacion.nombre}
-                      </option>
-                    ))}
-                </select>
-
-                {!cargandoUbicaciones &&
-                  ubicaciones.filter((u) => u.activa).length === 0 && (
-                    <small>
-                      Esta unidad todavía no tiene ubicaciones activas
-                      registradas.
-                    </small>
-                  )}
-              </div>
-
               <div className="ga-form-row">
                 <div className="ga-form-field">
                   <label>Fecha</label>
@@ -1183,19 +1084,24 @@ export const GuardiasPage: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="ga-detail-item">
-                  <span className="ga-detail-label">Unidad:</span>
-                  <span className="ga-detail-value">
-                    {guardiaDetalle.unidadNombre}
-                  </span>
-                </div>
+                {guardiaDetalle.unidadNombre &&
+                  guardiaDetalle.unidadNombre !== "Sin unidad" && (
+                    <div className="ga-detail-item">
+                      <span className="ga-detail-label">Unidad:</span>
+                      <span className="ga-detail-value">
+                        {guardiaDetalle.unidadNombre}
+                      </span>
+                    </div>
+                  )}
 
-                <div className="ga-detail-item">
-                  <span className="ga-detail-label">Ubicación:</span>
-                  <span className="ga-detail-value">
-                    {guardiaDetalle.ubicacionNombre || "Sin ubicación registrada"}
-                  </span>
-                </div>
+                {guardiaDetalle.ubicacionNombre && (
+                  <div className="ga-detail-item">
+                    <span className="ga-detail-label">Ubicación:</span>
+                    <span className="ga-detail-value">
+                      {guardiaDetalle.ubicacionNombre}
+                    </span>
+                  </div>
+                )}
 
                 <div className="ga-detail-item">
                   <span className="ga-detail-label">Fecha:</span>

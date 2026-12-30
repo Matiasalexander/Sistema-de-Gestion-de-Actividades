@@ -926,7 +926,7 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                     b.Property<int?>("UbicacionId")
                         .HasColumnType("int");
 
-                    b.Property<int>("UnidadId")
+                    b.Property<int?>("UnidadId")
                         .HasColumnType("int");
 
                     b.Property<int>("UsuarioId")
@@ -2444,8 +2444,7 @@ namespace SistemaGestionGA.Infrastructure.Migrations
                     b.HasOne("SistemaGestionGA.Domain.Entities.Unidad", "Unidad")
                         .WithMany()
                         .HasForeignKey("UnidadId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("SistemaGestionGA.Domain.Entities.Usuario", "Usuario")
                         .WithMany()

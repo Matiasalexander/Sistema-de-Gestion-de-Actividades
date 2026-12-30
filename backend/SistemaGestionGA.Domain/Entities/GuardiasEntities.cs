@@ -20,11 +20,11 @@ public class Guardia
     public int UsuarioId { get; set; }
     public Usuario? Usuario { get; set; }
 
-    // Relaciones organizacionales existentes
-    public int UnidadId { get; set; }
+    // Relaciones organizacionales existentes (opcionales)
+    public int? UnidadId { get; set; }
     public Unidad? Unidad { get; set; }
-    public int? UbicacionId {get; set;}
-    public Ubicacion? Ubicacion{get; set;}
+    public int? UbicacionId { get; set; }
+    public Ubicacion? Ubicacion { get; set; }
 
     public int? DepartamentoId { get; set; }
     public Departamento? Departamento { get; set; }
