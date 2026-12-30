@@ -1,0 +1,842 @@
+
+/* =====================================================
+   TABLEROS - CONTENEDOR GENERAL
+===================================================== */
+
+.tableros-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+  min-width: 0;
+  color: #1e293b;
+}
+
+.dark .tableros-page {
+  color: #e2e8f0;
+}
+
+/* =====================================================
+   ENCABEZADO Y NAVEGACIÓN
+===================================================== */
+
+.tableros-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.tableros-heading h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.tableros-heading p {
+  margin-top: 0.4rem;
+  color: #64748b;
+  font-size: 0.875rem;
+}
+
+.dark .tableros-heading p {
+  color: #94a3b8;
+}
+
+.tableros-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding: 0.375rem;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+}
+
+.dark .tableros-nav {
+  background: #0f172a;
+  border-color: #1e293b;
+}
+
+.tableros-nav-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.dark .tableros-nav-button {
+  color: #cbd5e1;
+}
+
+.tableros-nav-button:hover {
+  background: #f1f5f9;
+}
+
+.dark .tableros-nav-button:hover {
+  background: #1e293b;
+}
+
+.tableros-nav-button.active {
+  background: #2563eb;
+  color: #fff;
+}
+
+.tableros-nav-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+}
+
+/* =====================================================
+   MENSAJE DE ERROR
+===================================================== */
+
+.tableros-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.875rem;
+  border: 1px solid #fecaca;
+  border-radius: 0.75rem;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.dark .tableros-error {
+  background: rgba(127, 29, 29, 0.35);
+  border-color: #7f1d1d;
+  color: #fca5a5;
+}
+
+.tableros-error-message {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tableros-error-message svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.tableros-error-close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* =====================================================
+   KANBAN - DESPLAZAMIENTO HORIZONTAL
+===================================================== */
+
+.kanban-wrapper {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 1rem;
+
+  /* Desplazamiento suave */
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+
+  /* Permite conservar el gesto horizontal */
+  overscroll-behavior-x: contain;
+}
+
+/* Barra de desplazamiento */
+
+.kanban-wrapper::-webkit-scrollbar {
+  height: 10px;
+}
+
+.kanban-wrapper::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 10px;
+}
+
+.kanban-wrapper::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 10px;
+}
+
+.kanban-wrapper::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+.dark .kanban-wrapper::-webkit-scrollbar-track {
+  background: #1e293b;
+}
+
+.dark .kanban-wrapper::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+
+/* Tablero: ocupa el ancho real de sus columnas */
+
+.kanban-board {
+  display: flex;
+  align-items: stretch;
+  gap: 1rem;
+  width: max-content;
+  min-width: 100%;
+}
+
+/* Columnas */
+
+.kanban-column {
+  display: flex;
+  flex: 0 0 18rem;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-height: 320px;
+  padding: 0.875rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  background: #f1f5f9;
+}
+
+.dark .kanban-column {
+  background: rgba(15, 23, 42, 0.85);
+  border-color: #1e293b;
+}
+
+.kanban-column-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.25rem;
+}
+
+.kanban-column-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.kanban-color-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.kanban-count {
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.dark .kanban-count {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+/* Contenedor de tarjetas */
+
+.kanban-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-height: 260px;
+}
+
+/* Tarjetas */
+
+.kanban-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  cursor: grab;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.kanban-card:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
+}
+
+.kanban-card:active {
+  cursor: grabbing;
+}
+
+.dark .kanban-card {
+  background: #0f172a;
+  border-color: #1e293b;
+}
+
+.dark .kanban-card:hover {
+  border-color: #3b82f6;
+}
+
+.kanban-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.kanban-code {
+  color: #2563eb;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.kanban-card-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.kanban-card-project {
+  margin: 0;
+  overflow: hidden;
+  color: #94a3b8;
+  font-size: 0.6875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kanban-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #f1f5f9;
+  color: #64748b;
+  font-size: 0.6875rem;
+}
+
+.dark .kanban-card-footer {
+  border-color: #1e293b;
+}
+
+.kanban-progress {
+  color: #059669;
+  font-weight: 700;
+}
+
+/* =====================================================
+   PANELES GENERALES
+===================================================== */
+
+.tableros-panel,
+.activity-card,
+.my-activities-panel,
+.workload-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.dark .tableros-panel,
+.dark .activity-card,
+.dark .my-activities-panel,
+.dark .workload-card {
+  background: #0f172a;
+  border-color: #1e293b;
+}
+
+/* =====================================================
+   GANTT
+===================================================== */
+
+.gantt-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.gantt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.gantt-header h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.gantt-header > span {
+  color: #94a3b8;
+  font-size: 0.75rem;
+}
+
+.gantt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.gantt-row {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 0.875rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  font-size: 0.75rem;
+}
+
+.dark .gantt-row {
+  border-color: #1e293b;
+}
+
+.gantt-description {
+  min-width: 0;
+}
+
+.gantt-description > div {
+  display: flex;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.gantt-code {
+  flex-shrink: 0;
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.gantt-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gantt-description p {
+  margin: 0.25rem 0 0;
+  color: #94a3b8;
+  font-size: 0.6875rem;
+}
+
+.gantt-progress-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 1.5rem;
+  overflow: hidden;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  background: #f1f5f9;
+}
+
+.dark .gantt-progress-track {
+  background: #1e293b;
+}
+
+.gantt-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 0.5rem;
+  opacity: 0.85;
+}
+
+.gantt-progress-track span {
+  position: relative;
+  z-index: 1;
+  color: #0f172a;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.dark .gantt-progress-track span {
+  color: #fff;
+}
+
+.gantt-dependencies {
+  text-align: right;
+  color: #94a3b8;
+  font-size: 0.6875rem;
+}
+
+.dependency-badge {
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  background: #fffbeb;
+  color: #b45309;
+  font-weight: 600;
+}
+
+.dark .dependency-badge {
+  background: #451a03;
+  color: #fcd34d;
+}
+
+/* =====================================================
+   CALENDARIO
+===================================================== */
+
+.activity-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.activity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  font-size: 0.75rem;
+}
+
+.activity-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.activity-date {
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.activity-card h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.activity-card p {
+  margin: 0;
+  color: #64748b;
+}
+
+/* =====================================================
+   MIS ACTIVIDADES
+===================================================== */
+
+.my-activities-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.my-activities-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1rem;
+}
+
+.my-activities-panel h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.my-activities-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.my-activity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: #f8fafc;
+  font-size: 0.75rem;
+}
+
+.dark .my-activity-card {
+  background: rgba(30, 41, 59, 0.6);
+}
+
+.my-activity-top {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+}
+
+.my-activity-top span:first-child {
+  color: #2563eb;
+}
+
+.my-activity-card h4 {
+  margin: 0;
+  font-weight: 600;
+}
+
+.my-activity-card p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.6875rem;
+}
+
+/* =====================================================
+   CARGA DE TRABAJO
+===================================================== */
+
+.workload-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.workload-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  font-size: 0.75rem;
+}
+
+.workload-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.workload-header h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.workload-header p {
+  margin: 0.25rem 0 0;
+  color: #94a3b8;
+}
+
+.workload-badge {
+  padding: 0.375rem 0.625rem;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.dark .workload-badge {
+  background: #172554;
+  color: #93c5fd;
+}
+
+.workload-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.workload-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: #64748b;
+  font-size: 0.6875rem;
+}
+
+.workload-labels strong {
+  color: inherit;
+  white-space: nowrap;
+}
+
+.workload-track {
+  width: 100%;
+  height: 0.625rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #f1f5f9;
+}
+
+.dark .workload-track {
+  background: #1e293b;
+}
+
+.workload-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #2563eb;
+  transition: width 0.3s ease;
+}
+
+.workload-fill.high {
+  background: #ef4444;
+}
+
+/* =====================================================
+   RESPONSIVE
+===================================================== */
+
+@media (max-width: 1024px) {
+  .gantt-row {
+    grid-template-columns: 1fr;
+  }
+
+  .gantt-dependencies {
+    text-align: left;
+  }
+
+  .activity-grid,
+  .my-activities-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .tableros-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .tableros-nav {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .tableros-nav-button {
+    flex-shrink: 0;
+  }
+
+  .activity-grid,
+  .my-activities-grid,
+  .workload-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .workload-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .workload-labels {
+    flex-direction: column;
+  }
+
+  .gantt-panel {
+    padding: 0.875rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .tableros-heading h1 {
+    font-size: 1.25rem;
+  }
+
+  .kanban-column {
+    flex-basis: 16rem;
+  }
+
+  .tableros-nav-button {
+    padding: 0.5rem 0.625rem;
+    font-size: 0.6875rem;
+  }
+}
+
+/* =====================================================
+   KANBAN - BARRA SUPERIOR DE DESPLAZAMIENTO
+===================================================== */
+
+.kanban-container {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Barra superior */
+
+.kanban-scroll-top {
+  width: 100%;
+  height: 14px;
+  margin-bottom: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.kanban-scroll-top-content {
+  height: 1px;
+}
+
+.kanban-scroll-top::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 10px;
+}
+
+.kanban-scroll-top::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 10px;
+}
+
+.kanban-scroll-top::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+.dark .kanban-scroll-top {
+  scrollbar-color: #475569 #1e293b;
+}
+
+.dark .kanban-scroll-top::-webkit-scrollbar-track {
+  background: #1e293b;
+}
+
+.dark .kanban-scroll-top::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+
+/* Elemento que genera el ancho desplazable */
+
+.kanban-scroll-top-content {
+  height: 1px;
+  width: max(100%, var(--kanban-board-width, 100%));
+}
+
+/* El tablero conserva su propio contenido */
+
+.kanban-wrapper {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 1rem;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.kanban-wrapper::-webkit-scrollbar {
+  display: none;
+}
