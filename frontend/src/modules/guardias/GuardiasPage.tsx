@@ -876,7 +876,7 @@ export const GuardiasPage: React.FC = () => {
             </div>
             <form onSubmit={handleSubmitCrear} className="ga-modal-form">
               <div className="ga-form-field">
-                <label>Título de la guardia</label>
+                <label>Tipo de guardia</label>
                 <input
                   required
                   placeholder="Ej. Guardia Nocturna Almacén"
