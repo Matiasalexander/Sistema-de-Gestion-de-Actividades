@@ -1379,3 +1379,396 @@
     justify-content: center;
   }
 }
+/*Tema oscuro*/
+
+:root.dark .ga-layout,
+:root.dark .ga-modal-overlay {
+  /* Superficies */
+  --ga-surface: #1e293b;
+  --ga-bg-gradient: #0f172a;
+  --ga-border: #334155;
+  --ga-border-light: #293548;
+
+  /* Tipografía */
+  --ga-ink-primary: #f1f5f9;
+  --ga-ink-secondary: #a1afc2;
+  --ga-ink-muted: #64748b;
+
+  /* Colores principales */
+  --ga-blue: #3b82f6;
+  --ga-blue-hover: #2563eb;
+  --ga-blue-soft: #1e3a5f;
+
+  /* Estados */
+  --ga-status-activa: #38bdf8;
+  --ga-status-pendiente: #fbbf24;
+  --ga-status-completada: #34d399;
+  --ga-status-cancelada: #f87171;
+
+  /* Sidebar */
+  --ga-sidebar-bg: #111827;
+  --ga-sidebar-text: #cbd5e1;
+  --ga-sidebar-hover: #263449;
+
+  /* Sombras */
+  --ga-shadow-card: 0 4px 20px rgba(0, 0, 0, 0.20);
+}
+
+/* Fondo general */
+:root.dark .ga-layout {
+  background: var(--ga-bg-gradient);
+  color: var(--ga-ink-primary);
+}
+
+/* Encabezados */
+:root.dark .ga-topbar-title h1,
+:root.dark .ga-card-header h2,
+:root.dark .ga-kpi-value,
+:root.dark .ga-app-title,
+:root.dark .ga-detail-value,
+:root.dark .ga-form-field label,
+:root.dark .ga-activity-title,
+:root.dark .ga-activities-header h4 {
+  color: var(--ga-ink-primary);
+}
+
+:root.dark .ga-topbar-title p,
+:root.dark .ga-date-sub,
+:root.dark .ga-kpi-header,
+:root.dark .ga-app-location,
+:root.dark .ga-detail-label,
+:root.dark .ga-activity-meta {
+  color: var(--ga-ink-secondary);
+}
+
+/* Tarjetas */
+:root.dark .ga-card,
+:root.dark .ga-kpi-card {
+  background: var(--ga-surface);
+  border-color: var(--ga-border);
+  box-shadow: var(--ga-shadow-card);
+}
+
+/* Buscador */
+:root.dark .ga-search input,
+:root.dark .ga-input-activity {
+  background: #111827;
+  color: var(--ga-ink-primary);
+  border-color: var(--ga-border);
+}
+
+:root.dark .ga-search input::placeholder,
+:root.dark .ga-input-activity::placeholder {
+  color: var(--ga-ink-muted);
+}
+
+:root.dark .ga-search input:focus,
+:root.dark .ga-input-activity:focus {
+  border-color: var(--ga-blue);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+/* Botones */
+:root.dark .ga-btn-primary,
+:root.dark .ga-btn-guardar {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+:root.dark .ga-btn-primary:hover,
+:root.dark .ga-btn-guardar:hover {
+  background: #1d4ed8;
+}
+
+:root.dark .ga-btn-cancel {
+  background: #1e293b;
+  color: #f87171;
+  border-color: #7f1d1d;
+}
+
+:root.dark .ga-btn-cancel:hover {
+  background: #3b1d2a;
+}
+
+/* Calendario */
+:root.dark .ga-btn-group {
+  border-color: var(--ga-border);
+}
+
+:root.dark .ga-btn-group button {
+  background: #263449;
+  color: var(--ga-ink-primary);
+  border-color: var(--ga-border);
+}
+
+:root.dark .ga-btn-group button:hover {
+  background: #334155;
+}
+
+:root.dark .ga-view-toggles {
+  background: #111827;
+}
+
+:root.dark .ga-view-toggles button {
+  color: var(--ga-ink-secondary);
+}
+
+:root.dark .ga-view-toggles button.active {
+  background: #334155;
+  color: #ffffff;
+}
+
+:root.dark .ga-calendar-cell {
+  background: #172235;
+  color: var(--ga-ink-primary);
+  border-color: var(--ga-border);
+}
+
+:root.dark .ga-calendar-cell:hover {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+:root.dark .ga-calendar-cell.ga-cell-muted {
+  background: transparent;
+  color: #64748b;
+  border-color: transparent;
+}
+
+:root.dark .ga-calendar-cell.ga-cell-active {
+  background: #2563eb;
+  color: #ffffff !important;
+  border-color: #60a5fa;
+}
+
+:root.dark .ga-calendar-mas {
+  color: var(--ga-ink-secondary);
+}
+
+/* Indicadores KPI */
+:root.dark .ga-kpi-blue {
+  background: #172f4b;
+  color: #60a5fa;
+}
+
+:root.dark .ga-kpi-purple {
+  background: #30264e;
+  color: #c4b5fd;
+}
+
+:root.dark .ga-kpi-teal {
+  background: #153b39;
+  color: #5eead4;
+}
+
+/* Guardias del día */
+:root.dark .ga-appointment-item {
+  background: #172235;
+  border-color: var(--ga-border);
+}
+
+:root.dark .ga-appointment-item:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+:root.dark .ga-app-avatar {
+  background: #334155;
+  color: #e2e8f0;
+}
+
+:root.dark .ga-see-all-link {
+  color: var(--ga-ink-secondary);
+}
+
+:root.dark .ga-see-all-link:hover {
+  color: #60a5fa;
+}
+
+/* Acciones rápidas */
+:root.dark .ga-quick-btn {
+  background: #172235;
+  border-color: var(--ga-border);
+}
+
+:root.dark .ga-quick-btn:hover {
+  background: #263b58;
+  border-color: var(--ga-blue);
+}
+
+:root.dark .ga-quick-btn span {
+  color: var(--ga-ink-primary);
+}
+
+/* Tabla */
+:root.dark .ga-table {
+  color: var(--ga-ink-primary);
+}
+
+:root.dark .ga-table th {
+  color: var(--ga-ink-secondary);
+  border-color: var(--ga-border);
+}
+
+:root.dark .ga-table td {
+  color: var(--ga-ink-primary);
+  border-color: var(--ga-border-light);
+}
+
+:root.dark .ga-table tbody tr:hover {
+  background: #263449;
+}
+
+/* Modales */
+:root.dark .ga-modal-overlay {
+  background-color: rgba(2, 6, 23, 0.78);
+}
+
+:root.dark .ga-modal-card {
+  background: #1e293b;
+  color: var(--ga-ink-primary);
+  border: 1px solid var(--ga-border);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+}
+
+:root.dark .ga-modal-header h3 {
+  color: var(--ga-ink-primary);
+}
+
+:root.dark .ga-close-btn {
+  color: var(--ga-ink-secondary);
+}
+
+:root.dark .ga-close-btn:hover {
+  color: #ffffff;
+}
+
+/* Formularios de los modales */
+:root.dark .ga-form-field input,
+:root.dark .ga-form-field select,
+:root.dark .ga-form-field textarea {
+  background: #111827;
+  color: var(--ga-ink-primary);
+  border-color: var(--ga-border);
+}
+
+:root.dark .ga-form-field input::placeholder,
+:root.dark .ga-form-field textarea::placeholder {
+  color: var(--ga-ink-muted);
+}
+
+:root.dark .ga-form-field input:focus,
+:root.dark .ga-form-field select:focus,
+:root.dark .ga-form-field textarea:focus {
+  border-color: var(--ga-blue);
+  outline: none;
+}
+
+:root.dark .ga-form-field input[type="checkbox"] {
+  accent-color: var(--ga-blue);
+}
+
+:root.dark .ga-form-field small {
+  color: var(--ga-ink-secondary);
+}
+
+/* Detalle de guardia */
+:root.dark .ga-detail-grid {
+  background: #172235;
+}
+
+:root.dark .ga-detail-item {
+  border-color: var(--ga-border);
+}
+
+/* Actividades */
+:root.dark .ga-activity-item {
+  background: #172235;
+  border-color: var(--ga-border);
+}
+
+:root.dark .ga-activity-check {
+  border-color: #64748b;
+  color: #94a3b8;
+}
+
+:root.dark .ga-activity-check.completed {
+  background: #153b2d;
+  border-color: #10b981;
+  color: #34d399;
+}
+
+:root.dark .ga-estado-pendiente {
+  background: #422f12;
+  color: #fbbf24;
+  border-color: #854d0e;
+}
+
+:root.dark .ga-estado-completada {
+  background: #123c2c;
+  color: #4ade80;
+  border-color: #166534;
+}
+
+:root.dark .ga-estado-default {
+  background: #334155;
+  color: #cbd5e1;
+}
+
+:root.dark .ga-empty-state,
+:root.dark .ga-empty-activities {
+  color: var(--ga-ink-secondary);
+}
+
+/* Estados de pago */
+:root.dark .badge-status.status-pendiente {
+  background: #92400e;
+  color: #fef3c7;
+}
+
+:root.dark .badge-status.status-solicitado {
+  background: #1e40af;
+  color: #dbeafe;
+}
+
+:root.dark .badge-status.status-pagado {
+  background: #166534;
+  color: #dcfce7;
+}
+
+:root.dark .badge-status.status-default {
+  background: #475569;
+  color: #f1f5f9;
+}
+
+/* Estados de las guardias */
+:root.dark .ga-pill-Pagado {
+  background: #123c2c;
+  color: #4ade80;
+}
+
+:root.dark .ga-pill-Pendiente {
+  background: #422f12;
+  color: #fbbf24;
+}
+
+:root.dark .ga-pill-Solicitado {
+  background: #26345c;
+  color: #a5b4fc;
+}
+
+/* Scrollbars de los contenedores */
+:root.dark .ga-activities-list,
+:root.dark .ga-modal-card,
+:root.dark .ga-table-wrapper,
+:root.dark .ga-main {
+  scrollbar-color: #475569 #172235;
+}
+
+/* Mensajes */
+:root.dark .ga-loading-text {
+  color: #60a5fa;
+}
+
+:root.dark .ga-error-text {
+  color: #f87171;
+}

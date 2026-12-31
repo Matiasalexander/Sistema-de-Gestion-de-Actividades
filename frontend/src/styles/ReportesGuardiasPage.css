@@ -349,3 +349,248 @@
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
+
+
+/* ======================================================
+   TEMA OSCURO — REPORTES DE GUARDIAS
+   Integración con el tema global de MainLayout
+====================================================== */
+
+:root.dark .reporte-guardias-page {
+  color: #f1f5f9;
+}
+
+/* ======================================================
+   ENCABEZADO
+====================================================== */
+
+:root.dark .reporte-guardias-heading h1 {
+  color: #f1f5f9;
+}
+
+:root.dark .reporte-guardias-heading p {
+  color: #a1afc2;
+}
+
+:root.dark .reporte-guardias-icon {
+  color: #4ade80;
+  background: #14532d;
+}
+
+/* ======================================================
+   TARJETAS
+====================================================== */
+
+:root.dark .reporte-guardias-card {
+  background: #1e293b;
+  border-color: #334155;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
+}
+
+:root.dark .reporte-card-heading h2 {
+  color: #f1f5f9;
+}
+
+:root.dark .reporte-card-heading p {
+  color: #a1afc2;
+}
+
+/* ======================================================
+   FILTROS
+====================================================== */
+
+:root.dark .reporte-filtro label {
+  color: #cbd5e1;
+}
+
+:root.dark .reporte-filtro input,
+:root.dark .reporte-filtro select {
+  color: #f1f5f9;
+  background: #0f172a;
+  border-color: #475569;
+  color-scheme: dark;
+}
+
+:root.dark .reporte-filtro input:focus,
+:root.dark .reporte-filtro select:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+}
+
+:root.dark .reporte-filtro select option {
+  color: #f1f5f9;
+  background: #1e293b;
+}
+
+/* ======================================================
+   BOTÓN LIMPIAR FILTROS
+====================================================== */
+
+:root.dark .ga-btn-limpiar {
+  color: #86efac;
+  background: #14532d;
+  border-color: #166534;
+}
+
+:root.dark .ga-btn-limpiar:hover {
+  color: #bbf7d0;
+  background: #166534;
+}
+
+/* ======================================================
+   BOTÓN VOLVER
+====================================================== */
+
+:root.dark .reporte-guardias-page .ga-btn-cancel {
+  background: #1e293b;
+  color: #f87171;
+  border-color: #7f1d1d;
+}
+
+:root.dark .reporte-guardias-page .ga-btn-cancel:hover {
+  background: #3b1d2a;
+}
+
+/* ======================================================
+   BOTÓN EXPORTAR
+====================================================== */
+
+:root.dark .reporte-btn-exportar {
+  color: #ffffff;
+  background: #15803d;
+  border-color: #166534;
+}
+
+:root.dark .reporte-btn-exportar:hover:not(:disabled) {
+  background: #166534;
+}
+
+:root.dark .reporte-btn-exportar:disabled {
+  opacity: 0.45;
+}
+
+/* ======================================================
+   TABLA
+====================================================== */
+
+:root.dark .reporte-tabla-contenedor {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+:root.dark .reporte-tabla {
+  color: #e2e8f0;
+  background: #1e293b;
+}
+
+:root.dark .reporte-tabla thead {
+  background: #172335;
+}
+
+:root.dark .reporte-tabla th {
+  color: #cbd5e1;
+  background: #172335;
+  border-bottom-color: #334155;
+}
+
+:root.dark .reporte-tabla td {
+  color: #cbd5e1;
+  border-bottom-color: #334155;
+}
+
+:root.dark .reporte-tabla tbody tr:hover {
+  background: #29384d;
+}
+
+:root.dark .reporte-tabla tbody tr:last-child:hover {
+  background: #29384d;
+}
+
+/* ======================================================
+   ESTADOS DE GUARDIA
+====================================================== */
+
+:root.dark .reporte-estado {
+  color: #cbd5e1;
+  background: #334155;
+}
+
+/* ======================================================
+   ESTADOS VACÍOS Y CARGA
+====================================================== */
+
+:root.dark .reporte-tabla-vacia {
+  color: #94a3b8;
+  background: #172335;
+  border-color: #475569;
+}
+
+:root.dark .reporte-tabla-vacia strong {
+  color: #e2e8f0;
+}
+
+:root.dark .reporte-tabla-vacia span {
+  color: #94a3b8;
+}
+
+/* ======================================================
+   MENSAJES DE ERROR
+====================================================== */
+
+:root.dark .reporte-error-filtro {
+  color: #fca5a5;
+}
+
+:root.dark .reporte-estado-error {
+  color: #fca5a5;
+  background: #450a0a;
+  border-color: #7f1d1d;
+}
+
+:root.dark .reporte-estado-error span {
+  color: #fecaca;
+}
+
+:root.dark .reporte-estado-error button {
+  color: #ffffff;
+  background: #b91c1c;
+}
+
+:root.dark .reporte-estado-error button:hover {
+  background: #991b1b;
+}
+
+/* ======================================================
+   PIE DE TABLA
+====================================================== */
+
+:root.dark .reporte-pie-tabla {
+  color: #94a3b8;
+}
+
+/* ======================================================
+   SCROLLBAR DE TABLA
+====================================================== */
+
+:root.dark .reporte-tabla-contenedor {
+  scrollbar-color: #475569 #172335;
+  scrollbar-width: thin;
+}
+
+:root.dark .reporte-tabla-contenedor::-webkit-scrollbar {
+  height: 8px;
+}
+
+:root.dark .reporte-tabla-contenedor::-webkit-scrollbar-track {
+  background: #172335;
+}
+
+:root.dark .reporte-tabla-contenedor::-webkit-scrollbar-thumb {
+  background: #475569;
+  border-radius: 10px;
+}
+
+:root.dark .reporte-tabla-contenedor::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}

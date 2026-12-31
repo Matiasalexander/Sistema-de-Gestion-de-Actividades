@@ -192,7 +192,7 @@
 }
 
 .cortes-guardia-page .ga-btn-cancel:hover {
-  background: #FFF2F5;
+  background: #3b1d2a;
 }
 
 .cortes-guardia-page .ga-btn-table {
@@ -541,5 +541,283 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+
+/* ======================================================
+   TEMA OSCURO — CORTES DE GUARDIA
+   Consume el tema global de MainLayout
+====================================================== */
+
+:root.dark .cortes-guardia-page {
+  --corte-primary: #3b82f6;
+  --corte-primary-hover: #2563eb;
+
+  --corte-text: #f1f5f9;
+  --corte-muted: #a1afc2;
+
+  --corte-border: #334155;
+  --corte-surface: #1e293b;
+  --corte-background: #0f172a;
+
+  --corte-success: #4ade80;
+  --corte-danger: #f87171;
+
+  color: var(--corte-text);
+  background: transparent;
+}
+
+/* ======================================================
+   ENCABEZADO
+====================================================== */
+
+:root.dark .cortes-guardia-page .ga-topbar-title h1,
+:root.dark .cortes-guardia-page .ga-card-header h2 {
+  color: var(--corte-text);
+}
+
+:root.dark .cortes-guardia-page .ga-topbar-title p,
+:root.dark .cortes-guardia-page .ga-card > p {
+  color: var(--corte-muted);
+}
+
+/* ======================================================
+   TARJETAS
+====================================================== */
+
+:root.dark .cortes-guardia-page .ga-card {
+  background: var(--corte-surface);
+  border-color: var(--corte-border);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
+}
+
+/* ======================================================
+   FORMULARIOS Y FECHAS
+====================================================== */
+
+:root.dark .cortes-guardia-page .ga-form-group label {
+  color: #cbd5e1;
+}
+
+:root.dark .cortes-guardia-page .ga-form-group input {
+  color: var(--corte-text);
+  background: #0f172a;
+  border-color: #475569;
+  color-scheme: dark;
+}
+
+:root.dark .cortes-guardia-page .ga-form-group input:focus {
+  border-color: var(--corte-primary);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+}
+
+/* ======================================================
+   BOTONES
+====================================================== */
+
+:root.dark .cortes-guardia-page .ga-btn-pr {
+  color: #ffffff;
+  background: #2563eb;
+}
+
+:root.dark .cortes-guardia-page .ga-btn-pr:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+:root.dark .cortes-guardia-page .ga-btn-cancel {
+   background: #1e293b;
+  color: #f87171;
+  border-color: #7f1d1d;
+}
+
+:root.dark .cortes-guardia-page .ga-btn-cancel:hover:not(:disabled) {
+  background: #3b1d2a;
+}
+
+:root.dark .cortes-guardia-page .ga-btn-table {
+  color: #93c5fd;
+  background: #172554;
+  border-color: #1e40af;
+}
+
+:root.dark .cortes-guardia-page .ga-btn-table:hover:not(:disabled) {
+  background: #1e3a8a;
+}
+
+/* ======================================================
+   INDICADORES Y RESUMEN
+====================================================== */
+
+:root.dark .cortes-guardia-page .ga-stat-card {
+  background: #172335;
+  border-color: var(--corte-border);
+}
+
+:root.dark .cortes-guardia-page .ga-stat-card span {
+  color: var(--corte-muted);
+}
+
+:root.dark .cortes-guardia-page .ga-stat-card strong {
+  color: var(--corte-text);
+}
+
+/* ======================================================
+   TABLAS
+====================================================== */
+
+:root.dark .cortes-guardia-page .ga-table-container {
+  background: var(--corte-surface);
+  border-color: var(--corte-border);
+}
+
+:root.dark .cortes-guardia-page .ga-table {
+  color: var(--corte-text);
+  background: var(--corte-surface);
+}
+
+:root.dark .cortes-guardia-page .ga-table thead {
+  background: #172335;
+}
+
+:root.dark .cortes-guardia-page .ga-table th {
+  color: #cbd5e1;
+  border-color: var(--corte-border);
+}
+
+:root.dark .cortes-guardia-page .ga-table td {
+  color: #cbd5e1;
+  border-color: #334155;
+}
+
+:root.dark .cortes-guardia-page .ga-table td strong {
+  color: #f1f5f9;
+}
+
+:root.dark .cortes-guardia-page .ga-table tbody tr:hover {
+  background: #263449;
+}
+
+:root.dark .cortes-guardia-page .ga-table-inner {
+  background: #172335;
+  border-color: #475569;
+}
+
+:root.dark .cortes-guardia-page .ga-table-inner th {
+  background: #1e293b;
+}
+
+/* ======================================================
+   DETALLE DE GUARDIAS
+====================================================== */
+
+:root.dark .cortes-guardia-page .ga-corte-detalle {
+  background: #172335;
+  border-color: #475569;
+}
+
+:root.dark .cortes-guardia-page .ga-corte-detalle > strong {
+  color: #e2e8f0;
+}
+
+/* ======================================================
+   BADGES DE ESTADO
+====================================================== */
+
+:root.dark .cortes-guardia-page .badge-status.status-pendiente {
+  color: #fed7aa;
+  background: #9a3412;
+}
+
+:root.dark .cortes-guardia-page .badge-status.status-solicitado {
+  color: #bfdbfe;
+  background: #1e40af;
+}
+
+:root.dark .cortes-guardia-page .badge-status.status-pagado {
+  color: #bbf7d0;
+  background: #166534;
+}
+
+:root.dark .cortes-guardia-page .badge-status.status-default {
+  color: #e2e8f0;
+  background: #475569;
+}
+
+/* ======================================================
+   MENSAJES
+====================================================== */
+
+:root.dark .cortes-guardia-page .ga-error-message {
+  color: #fca5a5;
+  background: #450a0a;
+  border-color: #7f1d1d;
+}
+
+:root.dark .cortes-guardia-page .ga-success-message {
+  color: #86efac;
+  background: #052e16;
+  border: 1px solid #166534;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+/* ======================================================
+   MENÚ DE TRES PUNTOS
+====================================================== */
+
+:root.dark .cortes-guardia-page .ga-btn-menu-acciones {
+  color: #cbd5e1;
+  background: #263449;
+  border-color: #475569;
+}
+
+:root.dark .cortes-guardia-page .ga-btn-menu-acciones:hover {
+  color: #ffffff;
+  background: #334155;
+  border-color: #64748b;
+}
+
+/*
+  IMPORTANTE:
+  El menú se monta en document.body mediante createPortal.
+  Por eso sus estilos oscuros no deben depender de
+  .cortes-guardia-page como elemento padre.
+*/
+
+:root.dark .ga-menu-acciones {
+  color: #e2e8f0;
+  background: #1e293b;
+  border-color: #475569;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+:root.dark .ga-menu-acciones button {
+  color: #e2e8f0;
+}
+
+:root.dark .ga-menu-acciones button:hover:not(:disabled) {
+  background: #334155;
+}
+
+:root.dark .ga-menu-acciones button:disabled {
+  color: #64748b;
+}
+
+:root.dark .ga-menu-divider {
+  background: #475569;
+}
+
+:root.dark .ga-menu-icon {
+  color: #94a3b8;
+}
+
+/* ======================================================
+   RESPONSIVE
+====================================================== */
+
+@media (max-width: 600px) {
+  :root.dark .cortes-guardia-page .ga-card {
+    background: var(--corte-surface);
   }
 }
